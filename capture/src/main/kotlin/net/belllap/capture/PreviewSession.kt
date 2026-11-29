@@ -105,6 +105,7 @@ object PreviewSession {
         val fps = Range(settings.fps.value, settings.fps.value)
         provider.unbindAll()
         latestPtsUs = null
+        analysisFrameCount = 0L
         videoCapture = null
         val camera = provider.bindToLifecycle(
             owner,
@@ -170,7 +171,9 @@ object PreviewSession {
         val request = CompletableDeferred<Frame>()
         wanted = request
         return try {
-            withTimeoutOrNull(timeoutMs) { request.await() }
+            withTimeoutOrNull(timeoutMs) { request.await() }.also {
+                if (it == null) Log.w(TAG, "grabFrame timed out; analysis frames so far=$analysisFrameCount")
+            }
         } finally {
             if (wanted === request) wanted = null
         }
@@ -178,6 +181,7 @@ object PreviewSession {
 
     private fun onAnalysisFrame(image: ImageProxy) {
         image.use {
+            if (analysisFrameCount++ == 0L) Log.i(TAG, "first analysis frame ${it.width}x${it.height}")
             latestPtsUs = it.imageInfo.timestamp / NANOS_PER_MICRO
             val request = wanted
             val listener = frameListener
@@ -190,6 +194,8 @@ object PreviewSession {
             listener?.invoke(frame)
         }
     }
+
+    private var analysisFrameCount = 0L
 
     private const val GRAB_TIMEOUT_MS = 3000L
     private const val NANOS_PER_MICRO = 1000L
