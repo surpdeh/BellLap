@@ -39,6 +39,18 @@ import java.io.File
  * renames the recording. Needs the Media3 decoder, so it runs on the CI emulator, not in the cloud container.
  */
 class ReviewPlayerTest {
+    // TEMP diagnostic: CI logs drop stack frames, so carry them in the message of whatever the rules throw.
+    @get:Rule(order = -1)
+    val stackInMessage = org.junit.rules.TestRule { base, _ ->
+        object : org.junit.runners.model.Statement() {
+            override fun evaluate() = try {
+                base.evaluate()
+            } catch (e: IllegalStateException) {
+                throw AssertionError(e.stackTraceToString().lines().take(16).joinToString(" | "), e)
+            }
+        }
+    }
+
     @get:Rule(order = 0)
     val permissions: GrantPermissionRule =
         GrantPermissionRule.grant(android.Manifest.permission.CAMERA, android.Manifest.permission.RECORD_AUDIO)
