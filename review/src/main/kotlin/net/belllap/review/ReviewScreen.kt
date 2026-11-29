@@ -33,9 +33,15 @@ import net.belllap.core.model.AcquisitionStore
 /**
  * Review (F19): the acquisition list, and the player for the one opened. It reads and writes only the acquisition
  * files in [store], and leaves the session, camera and service alone, so it runs while the session is ARMED.
+ * [processing] holds the ids whose refinement is still running.
  */
 @Composable
-fun ReviewScreen(store: AcquisitionStore, onClose: () -> Unit, modifier: Modifier = Modifier) {
+fun ReviewScreen(
+    store: AcquisitionStore,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    processing: Set<String> = emptySet(),
+) {
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     var items by remember { mutableStateOf<List<Acquisition>>(emptyList()) }
     val scope = rememberCoroutineScope()
@@ -45,6 +51,8 @@ fun ReviewScreen(store: AcquisitionStore, onClose: () -> Unit, modifier: Modifie
     suspend fun reload() {
         items = withContext(io) { store.list() }
     }
+    // A refinement ending rewrites a sidecar, so a change of [processing] reloads it, also under an open player.
+    LaunchedEffect(processing) { reload() }
     LaunchedEffect(openId) { if (openId == null) reload() }
     val open = openId?.let { id -> items.firstOrNull { it.sidecar.id == id } ?: store.load(id) }
     if (open == null) {
@@ -54,6 +62,7 @@ fun ReviewScreen(store: AcquisitionStore, onClose: () -> Unit, modifier: Modifie
                     it.sidecar.id,
                     it.sidecar.name,
                     "${it.sidecar.crossings.size} finishers, ${it.sidecar.fps} fps",
+                    processing = it.sidecar.id in processing,
                 )
             },
             onOpen = { openId = it },
@@ -73,7 +82,14 @@ fun ReviewScreen(store: AcquisitionStore, onClose: () -> Unit, modifier: Modifie
             modifier = modifier,
         )
     } else {
-        ReviewPlayerHost(open, store, io, onBack = { openId = null }, modifier = modifier)
+        ReviewPlayerHost(
+            open,
+            store,
+            io,
+            editable = open.sidecar.id !in processing,
+            onBack = { openId = null },
+            modifier = modifier,
+        )
     }
 }
 
@@ -83,6 +99,7 @@ private fun ReviewPlayerHost(
     acquisition: Acquisition,
     store: AcquisitionStore,
     io: CoroutineDispatcher,
+    editable: Boolean,
     onBack: () -> Unit,
     modifier: Modifier,
 ) {
@@ -91,7 +108,8 @@ private fun ReviewPlayerHost(
     val player = remember(acquisition.video) { ReviewPlayer(context, acquisition.video) }
     DisposableEffect(player) { onDispose(player::release) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { player.pause() }
-    val state = remember(player) {
+    // Keyed on the sidecar too: the reload when refinement ends swaps in the refined marks.
+    val state = remember(player, acquisition.sidecar) {
         ReviewState(
             sidecar = acquisition.sidecar,
             durationUs = null,
@@ -102,7 +120,7 @@ private fun ReviewPlayerHost(
     LaunchedEffect(player.durationUs) {
         if (player.durationUs != C.TIME_UNSET) state.onDuration(player.durationUs)
     }
-    ReviewPlayerScreen(state, onClose = onBack, modifier = modifier) {
+    ReviewPlayerScreen(state, onClose = onBack, modifier = modifier, editable = editable) {
         Box(Modifier.fillMaxSize()) { ContentFrame(player = player.exo, surfaceType = SURFACE_TYPE_TEXTURE_VIEW) }
     }
 }

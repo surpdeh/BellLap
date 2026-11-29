@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import net.belllap.audio.android.AudioInput
 import net.belllap.audio.android.AudioRecordPcmRecorder
@@ -71,9 +72,15 @@ class BellLapApp : Application(), SessionHostProvider {
     private val acquisitionSink by lazy {
         CameraXAcquisitionSink(this, File(filesDir, "acquisitions")).also { sink ->
             // The recorder finalizes the MP4 after stop() returns; the refinement pass (F18) starts from there.
-            sink.onSaved = { saved -> MainScope().launch(Dispatchers.Default) { refine(saved) } }
+            sink.onSaved = { saved ->
+                refining.update { it + saved.id }
+                MainScope().launch(Dispatchers.Default) { refine(saved) }
+            }
         }
     }
+
+    /** Ids whose refinement is running, so Review can show them as processing and reload when one ends. */
+    val refining = MutableStateFlow<Set<String>>(emptySet())
 
     private fun refine(saved: SavedAcquisition) {
         try {
@@ -83,6 +90,8 @@ class BellLapApp : Application(), SessionHostProvider {
             @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
             Timber.w(e, "Crossing refinement of %s failed; the live crossings stay", saved.id)
+        } finally {
+            refining.update { it - saved.id }
         }
     }
 

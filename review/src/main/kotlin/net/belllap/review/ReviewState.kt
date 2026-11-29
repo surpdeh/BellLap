@@ -139,5 +139,5 @@ class ReviewState(
     }
 }
 
-/** One row of the acquisition list. */
-data class ReviewItem(val id: String, val name: String, val detail: String)
+/** One row of the acquisition list. [processing] is true while the post-process refinement (F18) still runs. */
+data class ReviewItem(val id: String, val name: String, val detail: String, val processing: Boolean = false)

@@ -89,13 +89,26 @@ fun ReviewListScreen(
                             color = Color.White.copy(alpha = 0.7f),
                             style = MaterialTheme.typography.bodySmall,
                         )
+                        if (item.processing) {
+                            Text(
+                                "Processing finishers…",
+                                color = Color.Yellow,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.testTag(ReviewTags.PROCESSING_PREFIX + item.id),
+                            )
+                        }
                     }
-                    TextButton(onClick = {
-                        renaming = item
-                    }, modifier = Modifier.testTag(ReviewTags.RENAME_PREFIX + item.id)) { Text("Rename") }
-                    TextButton(onClick = {
-                        deleting = item
-                    }, modifier = Modifier.testTag(ReviewTags.DELETE_PREFIX + item.id)) { Text("Delete") }
+                    // Rename rewrites the sidecar and delete removes it while the refinement pass still writes it.
+                    TextButton(
+                        onClick = { renaming = item },
+                        enabled = !item.processing,
+                        modifier = Modifier.testTag(ReviewTags.RENAME_PREFIX + item.id),
+                    ) { Text("Rename") }
+                    TextButton(
+                        onClick = { deleting = item },
+                        enabled = !item.processing,
+                        modifier = Modifier.testTag(ReviewTags.DELETE_PREFIX + item.id),
+                    ) { Text("Delete") }
                 }
             }
         }
