@@ -51,12 +51,15 @@ private val SelectedColor = Color(0xFF40C4FF)
 /**
  * The review player (F19): [video] is the picture (the ExoPlayer surface, or a placeholder in tests), zoomed and
  * panned from [state]; below it the scrubber with finisher ticks, the frame and finisher buttons and the mark edits.
+ * While [editable] is false (the refinement pass still rewrites the sidecar) the mark edits are disabled, because an
+ * edit would be overwritten.
  */
 @Composable
 fun ReviewPlayerScreen(
     state: ReviewState,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    editable: Boolean = true,
     onShare: (cropped: Boolean) -> Unit = {},
     video: @Composable BoxScope.() -> Unit,
 ) {
@@ -85,6 +88,14 @@ fun ReviewPlayerScreen(
                 modifier = Modifier.testTag(ReviewTags.CLOSE),
             ) { Text("Back", color = Color.White) }
         }
+        if (!editable) {
+            Text(
+                "Processing finishers… marks can be edited when it finishes.",
+                color = Color.Yellow,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.testTag(ReviewTags.PROCESSING_PREFIX + state.sidecar.id),
+            )
+        }
         ZoomableVideo(state, Modifier.weight(1f).fillMaxWidth(), video)
         StatusRow(state)
         Scrubber(state)
@@ -108,10 +119,8 @@ fun ReviewPlayerScreen(
             ) { Text("Next") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(onClick = state::addMarkHere, modifier = Modifier.weight(1f).testTag(ReviewTags.ADD_MARK)) {
-                Text("Add mark", color = Color.White)
-            }
-            val hasMark = state.selected != null
+            MarkButton("Add mark", editable, state::addMarkHere, ReviewTags.ADD_MARK, Modifier.weight(1f))
+            val hasMark = editable && state.selected != null
             MarkButton("Move here", hasMark, state::moveSelectedHere, ReviewTags.MOVE_MARK, Modifier.weight(1f))
             MarkButton("Delete mark", hasMark, state::deleteSelected, ReviewTags.DELETE_MARK, Modifier.weight(1f))
         }

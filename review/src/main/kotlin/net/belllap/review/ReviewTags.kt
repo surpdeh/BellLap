@@ -4,6 +4,7 @@ object ReviewTags {
     const val LIST_SCREEN = "review_list_screen"
     const val LIST_EMPTY = "review_list_empty"
     const val ITEM_PREFIX = "review_item_"
+    const val PROCESSING_PREFIX = "review_processing_"
     const val RENAME_PREFIX = "review_rename_"
     const val DELETE_PREFIX = "review_delete_"
     const val NAME_FIELD = "review_name_field"
