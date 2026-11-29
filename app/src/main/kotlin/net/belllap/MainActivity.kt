@@ -288,7 +288,8 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Review(onClose: () -> Unit) {
         val store = remember { AcquisitionStore(File(filesDir, "acquisitions")) }
-        ReviewScreen(store, onClose)
+        val processing by (application as BellLapApp).refining.collectAsState()
+        ReviewScreen(store, onClose, processing = processing)
     }
 
     @Composable

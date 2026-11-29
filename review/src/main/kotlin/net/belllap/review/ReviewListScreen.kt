@@ -89,6 +89,14 @@ fun ReviewListScreen(
                             color = Color.White.copy(alpha = 0.7f),
                             style = MaterialTheme.typography.bodySmall,
                         )
+                        if (item.processing) {
+                            Text(
+                                "Processing finishers…",
+                                color = Color.Yellow,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.testTag(ReviewTags.PROCESSING_PREFIX + item.id),
+                            )
+                        }
                     }
                     TextButton(onClick = {
                         renaming = item

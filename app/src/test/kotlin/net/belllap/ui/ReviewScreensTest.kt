@@ -11,7 +11,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -92,8 +91,8 @@ class ReviewScreensTest {
     fun listMarksAnAcquisitionStillProcessing() {
         val list = listOf(items[0].copy(processing = true), items[1])
         composeRule.setContent { ReviewListScreen(list, {}, { _, _ -> }, {}, {}) }
-        composeRule.onNodeWithTag(ReviewTags.PROCESSING_PREFIX + "b").assertIsDisplayed()
-        composeRule.onNodeWithTag(ReviewTags.PROCESSING_PREFIX + "a").assertDoesNotExist()
+        composeRule.onNodeWithTag(ReviewTags.PROCESSING_PREFIX + "b", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag(ReviewTags.PROCESSING_PREFIX + "a", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test

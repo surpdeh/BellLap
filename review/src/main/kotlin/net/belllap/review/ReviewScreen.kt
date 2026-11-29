@@ -33,9 +33,15 @@ import net.belllap.core.model.AcquisitionStore
 /**
  * Review (F19): the acquisition list, and the player for the one opened. It reads and writes only the acquisition
  * files in [store], and leaves the session, camera and service alone, so it runs while the session is ARMED.
+ * [processing] holds the ids whose refinement is still running.
  */
 @Composable
-fun ReviewScreen(store: AcquisitionStore, onClose: () -> Unit, modifier: Modifier = Modifier) {
+fun ReviewScreen(
+    store: AcquisitionStore,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    processing: Set<String> = emptySet(),
+) {
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     var items by remember { mutableStateOf<List<Acquisition>>(emptyList()) }
     val scope = rememberCoroutineScope()
@@ -45,7 +51,8 @@ fun ReviewScreen(store: AcquisitionStore, onClose: () -> Unit, modifier: Modifie
     suspend fun reload() {
         items = withContext(io) { store.list() }
     }
-    LaunchedEffect(openId) { if (openId == null) reload() }
+    // A refinement ending rewrites a sidecar, so a change of [processing] reloads the list.
+    LaunchedEffect(openId, processing) { if (openId == null) reload() }
     val open = openId?.let { id -> items.firstOrNull { it.sidecar.id == id } ?: store.load(id) }
     if (open == null) {
         ReviewListScreen(
@@ -54,6 +61,7 @@ fun ReviewScreen(store: AcquisitionStore, onClose: () -> Unit, modifier: Modifie
                     it.sidecar.id,
                     it.sidecar.name,
                     "${it.sidecar.crossings.size} finishers, ${it.sidecar.fps} fps",
+                    processing = it.sidecar.id in processing,
                 )
             },
             onOpen = { openId = it },
