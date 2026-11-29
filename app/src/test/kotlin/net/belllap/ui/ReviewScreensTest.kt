@@ -96,6 +96,29 @@ class ReviewScreensTest {
     }
 
     @Test
+    fun listBlocksRenameAndDeleteWhileProcessing() {
+        val list = listOf(items[0].copy(processing = true), items[1])
+        composeRule.setContent { ReviewListScreen(list, {}, { _, _ -> }, {}, {}) }
+        composeRule.onNodeWithTag(ReviewTags.RENAME_PREFIX + "b").assertIsNotEnabled()
+        composeRule.onNodeWithTag(ReviewTags.DELETE_PREFIX + "b").assertIsNotEnabled()
+        composeRule.onNodeWithTag(ReviewTags.RENAME_PREFIX + "a").assertIsEnabled()
+        composeRule.onNodeWithTag(ReviewTags.DELETE_PREFIX + "a").assertIsEnabled()
+    }
+
+    @Test
+    fun playerBlocksMarkEditsWhileProcessing() {
+        val state = state()
+        composeRule.setContent {
+            ReviewPlayerScreen(state, onClose = {}, editable = false) { Box(Modifier.fillMaxSize()) }
+        }
+        composeRule.onNodeWithTag(ReviewTags.ADD_MARK).assertIsNotEnabled()
+        composeRule.onNodeWithTag(ReviewTags.MOVE_MARK).assertIsNotEnabled()
+        composeRule.onNodeWithTag(ReviewTags.DELETE_MARK).assertIsNotEnabled()
+        composeRule.onNodeWithTag(ReviewTags.PROCESSING_PREFIX + "a", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag(ReviewTags.NEXT_FINISHER).assertIsEnabled()
+    }
+
+    @Test
     fun listOffersRenamePerRow() {
         // The rename dialog holds a text field, whose cursor blink keeps Robolectric from idling; the emulator test
         // ReviewPlayerTest types a name instead.
