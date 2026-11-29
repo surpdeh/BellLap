@@ -12,7 +12,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.net.Uri
 import android.content.Intent
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
@@ -39,20 +41,6 @@ import java.io.File
  * renames the recording. Needs the Media3 decoder, so it runs on the CI emulator, not in the cloud container.
  */
 class ReviewPlayerTest {
-    // TEMP diagnostic: CI logs drop stack frames, so carry them in the message of whatever the rules throw.
-    @get:Rule(order = -1)
-    val stackInMessage = org.junit.rules.TestRule { base, _ ->
-        object : org.junit.runners.model.Statement() {
-            override fun evaluate() = try {
-                base.evaluate()
-            } catch (e: IllegalStateException) {
-                // CI cuts a log line near 240 characters: short frames only, Media3 internals skipped.
-                val frames = e.stackTrace.filterNot { it.className.startsWith("androidx.media3") }.take(8)
-                throw AssertionError(frames.joinToString(";") { it.className.substringAfterLast('.') + "." + it.methodName + ":" + it.lineNumber }, e)
-            }
-        }
-    }
-
     @get:Rule(order = 0)
     val permissions: GrantPermissionRule =
         GrantPermissionRule.grant(android.Manifest.permission.CAMERA, android.Manifest.permission.RECORD_AUDIO)
@@ -172,19 +160,17 @@ class ReviewPlayerTest {
      */
     @Test
     fun sharesTheFrameFullAndZoomed() {
+        // The share sheet would stop the activity under the test; capture the intent the screen hands over instead.
+        val sent = java.util.concurrent.LinkedBlockingQueue<Intent>()
+        FrameSharer.launcher = { _, intent -> sent.put(intent) }
         try {
-            shareFullAndZoomed()
+            shareFullAndZoomed(sent)
         } finally {
-            // End on the list: the rule tears the activity down on the test thread, and a player still composed
-            // would be released there, which ExoPlayer rejects. Closing it here disposes it on the main thread.
-            if (composeRule.onAllNodesWithTagCount(ReviewTags.PLAYER_SCREEN) > 0) {
-                composeRule.onNodeWithTag(ReviewTags.CLOSE).performClick()
-                waitForTag(ReviewTags.LIST_SCREEN)
-            }
+            FrameSharer.launcher = null
         }
     }
 
-    private fun shareFullAndZoomed() {
+    private fun shareFullAndZoomed(sent: java.util.concurrent.BlockingQueue<Intent>) {
         waitForTag(TestTags.REVIEW_BUTTON)
         composeRule.onNodeWithTag(TestTags.REVIEW_BUTTON).performClick()
         waitForTag(ReviewTags.ITEM_PREFIX + ID)
@@ -192,24 +178,12 @@ class ReviewPlayerTest {
         waitForTag(ReviewTags.FRAME_LABEL)
         Thread.sleep(SETTLE_MS)
 
-        val shared = File(composeRule.activity.cacheDir, "shared_frames")
         val full = "Fixture_Finish_1_finisher1_frame${firstMarkFrame + 1}.png"
         composeRule.onNodeWithTag(ReviewTags.SHARE_FRAME).performClick()
-        composeRule.waitUntil(TIMEOUT_MS) { File(shared, full).length() > 0 }
-        val whole = BitmapFactory.decodeFile(File(shared, full).path)
+        val whole = receive(sent, full, "33-shared-frame-full")
         assertEquals(320, whole.width)
         assertEquals(240, whole.height)
-        val intent = FrameSharer.shareIntent(composeRule.activity, File(shared, full))
-        val send = intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)!!
-        assertEquals("image/png", send.type)
-        assertEquals("${composeRule.activity.packageName}.fileprovider", send.getParcelableExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java)!!.authority)
-        File(shared, full).copyTo(File(TestEvidence.directory(), "33-shared-frame-full.png"), overwrite = true)
 
-        // The share sheet is now on top of the review screen; close it before touching the player again.
-        InstrumentationRegistry.getInstrumentation().uiAutomation
-            .performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
-        Thread.sleep(SETTLE_MS)
-        waitForTag(ReviewTags.ZOOM_AREA)
         composeRule.onNodeWithTag(ReviewTags.ZOOM_AREA).performTouchInput {
             pinch(
                 Offset(centerX - 20, centerY),
@@ -219,12 +193,27 @@ class ReviewPlayerTest {
             )
         }
         composeRule.waitForIdle()
-        val crop = "Fixture_Finish_1_finisher1_frame${firstMarkFrame + 1}_crop.png"
         composeRule.onNodeWithTag(ReviewTags.SHARE_CROP).performClick()
-        composeRule.waitUntil(TIMEOUT_MS) { File(shared, crop).length() > 0 }
-        val zoomedShot = BitmapFactory.decodeFile(File(shared, crop).path)
-        assertTrue("crop ${zoomedShot.width}x${zoomedShot.height} should be smaller than 320x240", zoomedShot.width < 320 && zoomedShot.height < 240)
-        File(shared, crop).copyTo(File(TestEvidence.directory(), "34-shared-frame-crop.png"), overwrite = true)
+        val crop = receive(sent, full.removeSuffix(".png") + "_crop.png", "34-shared-frame-crop")
+        assertTrue(
+            "crop ${crop.width}x${crop.height} should be smaller than 320x240",
+            crop.width < 320 && crop.height < 240,
+        )
+    }
+
+    /** Waits for the share intent, checks it, keeps its image as evidence and returns the decoded image. */
+    private fun receive(sent: java.util.concurrent.BlockingQueue<Intent>, name: String, evidence: String): Bitmap {
+        composeRule.waitUntil(TIMEOUT_MS) { sent.isNotEmpty() }
+        val chooser = sent.take()
+        val send = chooser.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)!!
+        assertEquals(Intent.ACTION_SEND, send.action)
+        assertEquals("image/png", send.type)
+        val uri = send.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)!!
+        assertEquals("${composeRule.activity.packageName}.fileprovider", uri.authority)
+        assertEquals(name, uri.lastPathSegment)
+        val file = File(composeRule.activity.cacheDir, "shared_frames/$name")
+        file.copyTo(File(TestEvidence.directory(), "$evidence.png"), overwrite = true)
+        return checkNotNull(BitmapFactory.decodeFile(file.path)) { "$name is not a decodable image" }
     }
 
     private fun zoomLabel(): String = composeRule.onNodeWithTag(ReviewTags.ZOOM_LABEL).fetchSemanticsNode().config

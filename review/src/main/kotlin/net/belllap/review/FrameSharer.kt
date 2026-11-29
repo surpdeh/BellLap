@@ -19,6 +19,15 @@ object FrameSharer {
     private const val DIR = "shared_frames"
     private const val PNG_QUALITY = 100
 
+    /** Test seam: when set, the review screen hands the share intent here instead of starting the chooser. */
+    @Volatile
+    var launcher: ((Context, Intent) -> Unit)? = null
+
+    internal fun launch(context: Context, intent: Intent) {
+        val override = launcher
+        if (override != null) override(context, intent) else context.startActivity(intent)
+    }
+
     /** The chooser intent for the frame at [positionUs] of [video], or null when it cannot be decoded. */
     fun prepare(
         context: Context,

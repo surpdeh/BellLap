@@ -122,7 +122,7 @@ private fun ReviewPlayerHost(
                 val intent = withContext(io) {
                     FrameSharer.prepare(context, acquisition.video, positionUs, name, region)
                 }
-                if (intent != null) context.startActivity(intent)
+                if (intent != null) FrameSharer.launch(context, intent)
             }
         },
     ) {
