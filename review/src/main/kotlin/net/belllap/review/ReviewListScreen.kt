@@ -98,12 +98,17 @@ fun ReviewListScreen(
                             )
                         }
                     }
-                    TextButton(onClick = {
-                        renaming = item
-                    }, modifier = Modifier.testTag(ReviewTags.RENAME_PREFIX + item.id)) { Text("Rename") }
-                    TextButton(onClick = {
-                        deleting = item
-                    }, modifier = Modifier.testTag(ReviewTags.DELETE_PREFIX + item.id)) { Text("Delete") }
+                    // Rename rewrites the sidecar and delete removes it while the refinement pass still writes it.
+                    TextButton(
+                        onClick = { renaming = item },
+                        enabled = !item.processing,
+                        modifier = Modifier.testTag(ReviewTags.RENAME_PREFIX + item.id),
+                    ) { Text("Rename") }
+                    TextButton(
+                        onClick = { deleting = item },
+                        enabled = !item.processing,
+                        modifier = Modifier.testTag(ReviewTags.DELETE_PREFIX + item.id),
+                    ) { Text("Delete") }
                 }
             }
         }

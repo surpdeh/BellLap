@@ -51,8 +51,9 @@ fun ReviewScreen(
     suspend fun reload() {
         items = withContext(io) { store.list() }
     }
-    // A refinement ending rewrites a sidecar, so a change of [processing] reloads the list.
-    LaunchedEffect(openId, processing) { if (openId == null) reload() }
+    // A refinement ending rewrites a sidecar, so a change of [processing] reloads it, also under an open player.
+    LaunchedEffect(processing) { reload() }
+    LaunchedEffect(openId) { if (openId == null) reload() }
     val open = openId?.let { id -> items.firstOrNull { it.sidecar.id == id } ?: store.load(id) }
     if (open == null) {
         ReviewListScreen(
@@ -81,7 +82,14 @@ fun ReviewScreen(
             modifier = modifier,
         )
     } else {
-        ReviewPlayerHost(open, store, io, onBack = { openId = null }, modifier = modifier)
+        ReviewPlayerHost(
+            open,
+            store,
+            io,
+            editable = open.sidecar.id !in processing,
+            onBack = { openId = null },
+            modifier = modifier,
+        )
     }
 }
 
@@ -91,6 +99,7 @@ private fun ReviewPlayerHost(
     acquisition: Acquisition,
     store: AcquisitionStore,
     io: CoroutineDispatcher,
+    editable: Boolean,
     onBack: () -> Unit,
     modifier: Modifier,
 ) {
@@ -99,7 +108,8 @@ private fun ReviewPlayerHost(
     val player = remember(acquisition.video) { ReviewPlayer(context, acquisition.video) }
     DisposableEffect(player) { onDispose(player::release) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { player.pause() }
-    val state = remember(player) {
+    // Keyed on the sidecar too: the reload when refinement ends swaps in the refined marks.
+    val state = remember(player, acquisition.sidecar) {
         ReviewState(
             sidecar = acquisition.sidecar,
             durationUs = null,
@@ -110,7 +120,7 @@ private fun ReviewPlayerHost(
     LaunchedEffect(player.durationUs) {
         if (player.durationUs != C.TIME_UNSET) state.onDuration(player.durationUs)
     }
-    ReviewPlayerScreen(state, onClose = onBack, modifier = modifier) {
+    ReviewPlayerScreen(state, onClose = onBack, modifier = modifier, editable = editable) {
         Box(Modifier.fillMaxSize()) { ContentFrame(player = player.exo, surfaceType = SURFACE_TYPE_TEXTURE_VIEW) }
     }
 }
