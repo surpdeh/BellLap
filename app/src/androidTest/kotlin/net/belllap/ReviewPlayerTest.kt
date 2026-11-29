@@ -161,8 +161,8 @@ class ReviewPlayerTest {
         try {
             shareFullAndZoomed()
         } catch (e: IllegalStateException) {
-            android.util.Log.e("ReviewShare", "share test failed", e) // CI logs only keep the message otherwise
-            throw e
+            // CI keeps only the first lines of a failure, so carry the stack in the message.
+            throw AssertionError(e.stackTraceToString().lines().take(STACK_LINES).joinToString(" | "), e)
         }
     }
 
@@ -217,5 +217,6 @@ class ReviewPlayerTest {
         const val NS_PER_US = 1_000L
         const val TIMEOUT_MS = 20_000L
         const val SETTLE_MS = 1_000L
+        const val STACK_LINES = 14
     }
 }
