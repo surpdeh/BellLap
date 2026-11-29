@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import net.belllap.core.model.FrameClock
+import net.belllap.core.model.ShareNaming
 import net.belllap.core.model.Sidecar
 import net.belllap.core.model.Vec2
 import net.belllap.core.model.ZoomPan
@@ -115,6 +116,20 @@ class ReviewState(
         edit(sidecar.withCrossingRemoved(index))
         selected = null
     }
+
+    /** Size in px of the zoom area, reported by the player screen; the crop of a shared frame needs it. */
+    var viewport: Vec2 = Vec2(1f, 1f)
+
+    /** Player position of the current frame, in us: the frame [FrameSharer] extracts. */
+    val framePositionUs: Long get() = clock.positionUs(frameIndex)
+
+    /** File name for the current frame: the acquisition, the finisher if a mark is on this frame, and the frame. */
+    fun shareFileName(cropped: Boolean): String = ShareNaming.fileName(
+        sidecar.name,
+        sidecar.markAt(clock, frameIndex)?.let { it + 1 },
+        frameIndex + 1,
+        cropped,
+    )
 
     fun applyGesture(centroid: Vec2, panDelta: Vec2, zoomFactor: Float, viewport: Vec2) {
         zoomPan = zoomPan.applyGesture(centroid, panDelta, zoomFactor, viewport)

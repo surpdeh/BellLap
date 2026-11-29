@@ -29,6 +29,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.belllap.core.model.Acquisition
 import net.belllap.core.model.AcquisitionStore
+import net.belllap.core.model.NormRect
+import net.belllap.core.model.Vec2
+import net.belllap.core.model.visibleRegion
 
 /**
  * Review (F19): the acquisition list, and the player for the one opened. It reads and writes only the acquisition
@@ -102,7 +105,27 @@ private fun ReviewPlayerHost(
     LaunchedEffect(player.durationUs) {
         if (player.durationUs != C.TIME_UNSET) state.onDuration(player.durationUs)
     }
-    ReviewPlayerScreen(state, onClose = onBack, modifier = modifier) {
+    ReviewPlayerScreen(
+        state,
+        onClose = onBack,
+        modifier = modifier,
+        onShare = { cropped ->
+            // Everything is read on the main thread now, so the file is the frame the user is looking at.
+            val positionUs = state.framePositionUs
+            val name = state.shareFileName(cropped)
+            val zoom = state.zoomPan
+            val viewport = state.viewport
+            val region = { w: Int, h: Int ->
+                if (cropped) zoom.visibleRegion(viewport, Vec2(w.toFloat(), h.toFloat())) else NormRect.FULL
+            }
+            scope.launch {
+                val intent = withContext(io) {
+                    FrameSharer.prepare(context, acquisition.video, positionUs, name, region)
+                }
+                if (intent != null) context.startActivity(intent)
+            }
+        },
+    ) {
         Box(Modifier.fillMaxSize()) { ContentFrame(player = player.exo, surfaceType = SURFACE_TYPE_TEXTURE_VIEW) }
     }
 }

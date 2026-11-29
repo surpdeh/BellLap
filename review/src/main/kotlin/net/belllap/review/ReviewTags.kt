@@ -22,4 +22,6 @@ object ReviewTags {
     const val ADD_MARK = "review_add_mark"
     const val MOVE_MARK = "review_move_mark"
     const val DELETE_MARK = "review_delete_mark"
+    const val SHARE_FRAME = "review_share_frame"
+    const val SHARE_CROP = "review_share_crop"
 }

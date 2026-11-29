@@ -57,6 +57,7 @@ fun ReviewPlayerScreen(
     state: ReviewState,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    onShare: (cropped: Boolean) -> Unit = {},
     video: @Composable BoxScope.() -> Unit,
 ) {
     Column(
@@ -114,6 +115,16 @@ fun ReviewPlayerScreen(
             MarkButton("Move here", hasMark, state::moveSelectedHere, ReviewTags.MOVE_MARK, Modifier.weight(1f))
             MarkButton("Delete mark", hasMark, state::deleteSelected, ReviewTags.DELETE_MARK, Modifier.weight(1f))
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            MarkButton("Share frame", true, { onShare(false) }, ReviewTags.SHARE_FRAME, Modifier.weight(1f))
+            MarkButton(
+                "Share zoomed",
+                state.zoomPan.scale > 1f,
+                { onShare(true) },
+                ReviewTags.SHARE_CROP,
+                Modifier.weight(1f),
+            )
+        }
     }
 }
 
@@ -127,16 +138,15 @@ private fun MarkButton(label: String, enabled: Boolean, onClick: () -> Unit, tag
 /** Pinch zoom and pan. The gesture is read outside the graphicsLayer, so it sees untransformed coordinates. */
 @Composable
 private fun ZoomableVideo(state: ReviewState, modifier: Modifier, video: @Composable BoxScope.() -> Unit) {
-    var viewport by remember { mutableStateOf(Vec2(1f, 1f)) }
     val zoom = state.zoomPan
     Box(
         modifier = modifier
             .clipToBounds()
             .background(Color.DarkGray.copy(alpha = 0.3f))
-            .onSizeChanged { viewport = Vec2(it.width.toFloat(), it.height.toFloat()) }
+            .onSizeChanged { state.viewport = Vec2(it.width.toFloat(), it.height.toFloat()) }
             .pointerInput(state) {
                 detectTransformGestures { centroid, pan, zoomFactor, _ ->
-                    state.applyGesture(Vec2(centroid.x, centroid.y), Vec2(pan.x, pan.y), zoomFactor, viewport)
+                    state.applyGesture(Vec2(centroid.x, centroid.y), Vec2(pan.x, pan.y), zoomFactor, state.viewport)
                 }
             }
             .testTag(ReviewTags.ZOOM_AREA),

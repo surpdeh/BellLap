@@ -12,6 +12,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
+import android.graphics.BitmapFactory
+import android.content.Intent
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import net.belllap.core.model.AcquisitionStore
@@ -19,6 +21,7 @@ import net.belllap.core.model.CrossingSource
 import net.belllap.core.model.Sidecar
 import net.belllap.core.model.SidecarCrossing
 import net.belllap.core.model.SidecarDevice
+import net.belllap.review.FrameSharer
 import net.belllap.review.ReviewTags
 import net.belllap.testing.fixtures.Fixtures
 import net.belllap.ui.TestTags
@@ -147,6 +150,49 @@ class ReviewPlayerTest {
         composeRule.onNodeWithTag(ReviewTags.NAME_FIELD).performTextReplacement("A grade")
         composeRule.onNodeWithTag(ReviewTags.NAME_CONFIRM).performClick()
         composeRule.waitUntil(TIMEOUT_MS) { AcquisitionStore(dir).load(ID)?.sidecar?.name == "A grade" }
+    }
+
+    /**
+     * F21: the Share buttons write the exact frame as a PNG named for the acquisition and finisher (full size, then the
+     * zoomed crop, smaller), and the share intent carries it through FileProvider as image/png.
+     */
+    @Test
+    fun sharesTheFrameFullAndZoomed() {
+        waitForTag(TestTags.REVIEW_BUTTON)
+        composeRule.onNodeWithTag(TestTags.REVIEW_BUTTON).performClick()
+        waitForTag(ReviewTags.ITEM_PREFIX + ID)
+        composeRule.onNodeWithTag(ReviewTags.ITEM_PREFIX + ID).performClick()
+        waitForTag(ReviewTags.FRAME_LABEL)
+        Thread.sleep(SETTLE_MS)
+
+        val shared = File(composeRule.activity.cacheDir, "shared_frames")
+        val full = "Fixture_Finish_1_finisher1_frame${firstMarkFrame + 1}.png"
+        composeRule.onNodeWithTag(ReviewTags.SHARE_FRAME).performClick()
+        composeRule.waitUntil(TIMEOUT_MS) { File(shared, full).length() > 0 }
+        val whole = BitmapFactory.decodeFile(File(shared, full).path)
+        assertEquals(320, whole.width)
+        assertEquals(240, whole.height)
+        val intent = FrameSharer.shareIntent(composeRule.activity, File(shared, full))
+        val send = intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)!!
+        assertEquals("image/png", send.type)
+        assertEquals("${composeRule.activity.packageName}.fileprovider", send.getParcelableExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java)!!.authority)
+        File(shared, full).copyTo(File(TestEvidence.directory(), "33-shared-frame-full.png"), overwrite = true)
+
+        composeRule.onNodeWithTag(ReviewTags.ZOOM_AREA).performTouchInput {
+            pinch(
+                Offset(centerX - 20, centerY),
+                Offset(centerX - 80, centerY),
+                Offset(centerX + 20, centerY),
+                Offset(centerX + 80, centerY),
+            )
+        }
+        composeRule.waitForIdle()
+        val crop = "Fixture_Finish_1_finisher1_frame${firstMarkFrame + 1}_crop.png"
+        composeRule.onNodeWithTag(ReviewTags.SHARE_CROP).performClick()
+        composeRule.waitUntil(TIMEOUT_MS) { File(shared, crop).length() > 0 }
+        val zoomedShot = BitmapFactory.decodeFile(File(shared, crop).path)
+        assertTrue("crop ${zoomedShot.width}x${zoomedShot.height} should be smaller than 320x240", zoomedShot.width < 320 && zoomedShot.height < 240)
+        File(shared, crop).copyTo(File(TestEvidence.directory(), "34-shared-frame-crop.png"), overwrite = true)
     }
 
     private fun zoomLabel(): String = composeRule.onNodeWithTag(ReviewTags.ZOOM_LABEL).fetchSemanticsNode().config
