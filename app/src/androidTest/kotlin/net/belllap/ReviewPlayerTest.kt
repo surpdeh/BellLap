@@ -18,6 +18,8 @@ import android.net.Uri
 import android.content.Intent
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import net.belllap.core.model.AcquisitionStore
 import net.belllap.core.model.CrossingSource
 import net.belllap.core.model.Sidecar
@@ -40,26 +42,16 @@ import java.io.File
  * list, nudges one frame, jumps between finishers, pinch-zooms and checks the zoom survives a step, adds a mark and
  * renames the recording. Needs the Media3 decoder, so it runs on the CI emulator, not in the cloud container.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class ReviewPlayerTest {
-    // TEMP diagnostic: CI cuts log lines near 240 characters and drops stack frames, so put short frames in the message.
-    @get:Rule(order = -1)
-    val stackInMessage = org.junit.rules.TestRule { base, _ ->
-        object : org.junit.runners.model.Statement() {
-            override fun evaluate() = try {
-                base.evaluate()
-            } catch (e: IllegalStateException) {
-                val frames = e.stackTrace.drop(3).take(9)
-                throw AssertionError(frames.joinToString(";") { it.className.substringAfterLast('.').takeLast(24) + "." + it.methodName.take(14) + ":" + it.lineNumber }, e)
-            }
-        }
-    }
-
     @get:Rule(order = 0)
     val permissions: GrantPermissionRule =
         GrantPermissionRule.grant(android.Manifest.permission.CAMERA, android.Manifest.permission.RECORD_AUDIO)
 
     @get:Rule(order = 1)
-    val composeRule = createAndroidComposeRule<MainActivity>()
+    // Unconfined, so a Media3 player callback on the main thread resumes its Compose effect there. The default
+    // StandardTestDispatcher resumes it on the test thread whenever the test pumps the clock, and ExoPlayer rejects that.
+    val composeRule = createAndroidComposeRule<MainActivity>(effectContext = UnconfinedTestDispatcher())
 
     private val dir get() = File(composeRule.activity.filesDir, "acquisitions")
     private val labels = Fixtures.race(withFrames = false).labels
