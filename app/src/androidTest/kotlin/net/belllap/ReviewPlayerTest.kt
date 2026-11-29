@@ -186,8 +186,8 @@ class ReviewPlayerTest {
         val full = "Fixture_Finish_1_finisher1_frame${firstMarkFrame + 1}.png"
         composeRule.onNodeWithTag(ReviewTags.SHARE_FRAME).performClick()
         val whole = receive(sent, full, "33-shared-frame-full")
-        assertEquals(320, whole.width)
-        assertEquals(240, whole.height)
+        assertEquals(VIDEO_WIDTH, whole.width)
+        assertEquals(VIDEO_HEIGHT, whole.height)
 
         composeRule.onNodeWithTag(ReviewTags.ZOOM_AREA).performTouchInput {
             pinch(
@@ -201,8 +201,8 @@ class ReviewPlayerTest {
         composeRule.onNodeWithTag(ReviewTags.SHARE_CROP).performClick()
         val crop = receive(sent, full.removeSuffix(".png") + "_crop.png", "34-shared-frame-crop")
         assertTrue(
-            "crop ${crop.width}x${crop.height} should be smaller than 320x240",
-            crop.width < 320 && crop.height < 240,
+            "crop ${crop.width}x${crop.height} should be smaller than ${VIDEO_WIDTH}x$VIDEO_HEIGHT",
+            crop.width < VIDEO_WIDTH && crop.height < VIDEO_HEIGHT,
         )
     }
 
@@ -229,5 +229,9 @@ class ReviewPlayerTest {
         const val NS_PER_US = 1_000L
         const val TIMEOUT_MS = 20_000L
         const val SETTLE_MS = 1_000L
+
+        // The size of the race_synth MP4 (SceneSpec); the sidecar's 320x240 above is only a placeholder.
+        const val VIDEO_WIDTH = 160
+        const val VIDEO_HEIGHT = 120
     }
 }
