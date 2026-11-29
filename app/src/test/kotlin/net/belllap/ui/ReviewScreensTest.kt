@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -85,6 +86,14 @@ class ReviewScreensTest {
         composeRule.onNodeWithTag(ReviewTags.LIST_SCREEN).captureRoboImage("src/test/screenshots/review_list.png")
         composeRule.onNodeWithTag(ReviewTags.ITEM_PREFIX + "b").performClick()
         assertEquals("b", opened)
+    }
+
+    @Test
+    fun listMarksAnAcquisitionStillProcessing() {
+        val list = listOf(items[0].copy(processing = true), items[1])
+        composeRule.setContent { ReviewListScreen(list, {}, { _, _ -> }, {}, {}) }
+        composeRule.onNodeWithTag(ReviewTags.PROCESSING_PREFIX + "b").assertIsDisplayed()
+        composeRule.onNodeWithTag(ReviewTags.PROCESSING_PREFIX + "a").assertDoesNotExist()
     }
 
     @Test
