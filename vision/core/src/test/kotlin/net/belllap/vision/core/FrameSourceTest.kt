@@ -36,6 +36,13 @@ class FrameSourceTest {
         assertEquals(2, frames.size)
     }
 
+    @Test
+    fun lastRowNeedNotCarryStridePadding() {
+        // CameraX Y planes end at the last pixel: stride * (height - 1) + width bytes, not stride * height (#75).
+        val f = Frame(0, 1440, 1080, 1472, ByteArray(1472 * 1079 + 1440))
+        assertEquals(0, f.lumaAt(1439, 1079))
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun undersizedBufferIsRejected() {
         Frame(0, 4, 4, 4, ByteArray(3))
