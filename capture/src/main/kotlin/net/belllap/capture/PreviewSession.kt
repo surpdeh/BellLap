@@ -188,10 +188,15 @@ object PreviewSession {
             if (request == null && listener == null) return
             val plane = it.planes[0]
             val buffer = plane.buffer
+            Log.i(TAG, "copy ${it.width}x${it.height} stride=${plane.rowStride} remaining=${buffer.remaining()} need=${plane.rowStride * it.height}")
             val luma = ByteArray(buffer.remaining()).also { out -> buffer.get(out) }
-            val frame = Frame(it.imageInfo.timestamp, it.width, it.height, plane.rowStride, luma)
-            request?.complete(frame)
-            listener?.invoke(frame)
+            try {
+                val frame = Frame(it.imageInfo.timestamp, it.width, it.height, plane.rowStride, luma)
+                request?.complete(frame)
+                listener?.invoke(frame)
+            } catch (e: IllegalArgumentException) {
+                Log.e(TAG, "frame rejected", e)
+            }
         }
     }
 
