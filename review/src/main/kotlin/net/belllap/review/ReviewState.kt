@@ -14,6 +14,7 @@ import net.belllap.core.model.nextCrossing
 import net.belllap.core.model.previousCrossing
 import net.belllap.core.model.withCrossingAdded
 import net.belllap.core.model.withCrossingMoved
+import net.belllap.core.model.withCrossingNote
 import net.belllap.core.model.withCrossingRemoved
 import kotlin.math.roundToInt
 
@@ -130,6 +131,12 @@ class ReviewState(
         frameIndex + 1,
         cropped,
     )
+
+    /** Sets the note of the selected mark (F20). */
+    fun setNoteOfSelected(note: String) {
+        val index = selected ?: return
+        edit(sidecar.withCrossingNote(index, note))
+    }
 
     fun applyGesture(centroid: Vec2, panDelta: Vec2, zoomFactor: Float, viewport: Vec2) {
         zoomPan = zoomPan.applyGesture(centroid, panDelta, zoomFactor, viewport)

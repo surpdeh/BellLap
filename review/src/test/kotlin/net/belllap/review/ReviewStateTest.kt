@@ -187,4 +187,20 @@ class ReviewStateTest {
         assertEquals("n_frame122.png", s.shareFileName(cropped = false))
         assertEquals(s.clock.positionUs(121), s.framePositionUs)
     }
+
+    @Test
+    fun noteIsSavedOnTheSelectedMark() {
+        val s = state(60, 120)
+        s.selectMark(1)
+        s.setNoteOfSelected(" Red 12 ")
+        assertEquals(listOf("", "Red 12"), s.sidecar.crossings.map { it.note })
+        assertEquals(s.sidecar, saved.last())
+    }
+
+    @Test
+    fun noteWithoutASelectionDoesNothing() {
+        val s = state()
+        s.setNoteOfSelected("x")
+        assertEquals(0, saved.size)
+    }
 }

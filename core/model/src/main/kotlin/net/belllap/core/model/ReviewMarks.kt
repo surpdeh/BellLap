@@ -13,7 +13,7 @@ fun Sidecar.withCrossingMoved(index: Int, ptsUs: Long, frameIndex: Int): Sidecar
                 _,
             ->
             i != index
-        }.plus(manual(ptsUs, frameIndex)).sortedBy { it.ptsUs },
+        }.plus(manual(ptsUs, frameIndex).copy(note = crossings[index].note)).sortedBy { it.ptsUs },
     )
 }
 

@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,7 +53,8 @@ private val SelectedColor = Color(0xFF40C4FF)
  * The review player (F19): [video] is the picture (the ExoPlayer surface, or a placeholder in tests), zoomed and
  * panned from [state]; below it the scrubber with finisher ticks, the frame and finisher buttons and the mark edits.
  * While [editable] is false (the refinement pass still rewrites the sidecar) the mark edits are disabled, because an
- * edit would be overwritten.
+ * edit would be overwritten. The note button edits the selected finisher's note and the finish list (F20) shows the
+ * placings; [onShare] gets the list as text.
  */
 @Composable
 fun ReviewPlayerScreen(
@@ -61,8 +63,24 @@ fun ReviewPlayerScreen(
     modifier: Modifier = Modifier,
     editable: Boolean = true,
     onShare: (cropped: Boolean) -> Unit = {},
+    onShareList: (String) -> Unit = {},
     video: @Composable BoxScope.() -> Unit,
 ) {
+    var listOpen by rememberSaveable { mutableStateOf(false) }
+    var noting by remember { mutableStateOf(false) }
+    if (listOpen) {
+        FinishListScreen(
+            state = state,
+            onBack = { listOpen = false },
+            onShare = onShareList,
+            onOpenPlacing = {
+                state.selectMark(it)
+                listOpen = false
+            },
+            modifier = modifier,
+        )
+        return
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -118,9 +136,9 @@ fun ReviewPlayerScreen(
                 modifier = Modifier.weight(1f).testTag(ReviewTags.NEXT_FINISHER),
             ) { Text("Next") }
         }
+        val hasMark = editable && state.selected != null
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             MarkButton("Add mark", editable, state::addMarkHere, ReviewTags.ADD_MARK, Modifier.weight(1f))
-            val hasMark = editable && state.selected != null
             MarkButton("Move here", hasMark, state::moveSelectedHere, ReviewTags.MOVE_MARK, Modifier.weight(1f))
             MarkButton("Delete mark", hasMark, state::deleteSelected, ReviewTags.DELETE_MARK, Modifier.weight(1f))
         }
@@ -134,6 +152,22 @@ fun ReviewPlayerScreen(
                 Modifier.weight(1f),
             )
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            MarkButton("Note", hasMark, { noting = true }, ReviewTags.NOTE_BUTTON, Modifier.weight(1f))
+            OutlinedButton(
+                onClick = { listOpen = true },
+                modifier = Modifier.weight(1f).testTag(ReviewTags.FINISH_LIST_BUTTON),
+            ) { Text("Finish list", color = Color.White) }
+        }
+    }
+    val selected = state.selected
+    if (noting && editable && selected != null) {
+        NoteDialog(
+            initial = state.sidecar.crossings[selected].note,
+            title = "Finisher ${selected + 1}",
+            onConfirm = state::setNoteOfSelected,
+            onDismiss = { noting = false },
+        )
     }
 }
 
