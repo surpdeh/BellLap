@@ -160,9 +160,13 @@ class ReviewPlayerTest {
     fun sharesTheFrameFullAndZoomed() {
         try {
             shareFullAndZoomed()
-        } catch (e: IllegalStateException) {
-            // CI keeps only the first lines of a failure, so carry the stack in the message.
-            throw AssertionError(e.stackTraceToString().lines().take(STACK_LINES).joinToString(" | "), e)
+        } finally {
+            // End on the list: the rule tears the activity down on the test thread, and a player still composed
+            // would be released there, which ExoPlayer rejects. Closing it here disposes it on the main thread.
+            if (composeRule.onAllNodesWithTagCount(ReviewTags.PLAYER_SCREEN) > 0) {
+                composeRule.onNodeWithTag(ReviewTags.CLOSE).performClick()
+                waitForTag(ReviewTags.LIST_SCREEN)
+            }
         }
     }
 
@@ -217,6 +221,5 @@ class ReviewPlayerTest {
         const val NS_PER_US = 1_000L
         const val TIMEOUT_MS = 20_000L
         const val SETTLE_MS = 1_000L
-        const val STACK_LINES = 14
     }
 }
