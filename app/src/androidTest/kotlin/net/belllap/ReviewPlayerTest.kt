@@ -46,7 +46,9 @@ class ReviewPlayerTest {
             override fun evaluate() = try {
                 base.evaluate()
             } catch (e: IllegalStateException) {
-                throw AssertionError(e.stackTraceToString().lines().take(16).joinToString(" | "), e)
+                // CI cuts a log line near 240 characters: short frames only, Media3 internals skipped.
+                val frames = e.stackTrace.filterNot { it.className.startsWith("androidx.media3") }.take(8)
+                throw AssertionError(frames.joinToString(";") { it.className.substringAfterLast('.') + "." + it.methodName + ":" + it.lineNumber }, e)
             }
         }
     }
