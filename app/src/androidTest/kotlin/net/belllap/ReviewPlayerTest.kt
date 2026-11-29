@@ -158,6 +158,15 @@ class ReviewPlayerTest {
      */
     @Test
     fun sharesTheFrameFullAndZoomed() {
+        try {
+            shareFullAndZoomed()
+        } catch (e: IllegalStateException) {
+            android.util.Log.e("ReviewShare", "share test failed", e) // CI logs only keep the message otherwise
+            throw e
+        }
+    }
+
+    private fun shareFullAndZoomed() {
         waitForTag(TestTags.REVIEW_BUTTON)
         composeRule.onNodeWithTag(TestTags.REVIEW_BUTTON).performClick()
         waitForTag(ReviewTags.ITEM_PREFIX + ID)
@@ -178,6 +187,11 @@ class ReviewPlayerTest {
         assertEquals("${composeRule.activity.packageName}.fileprovider", send.getParcelableExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java)!!.authority)
         File(shared, full).copyTo(File(TestEvidence.directory(), "33-shared-frame-full.png"), overwrite = true)
 
+        // The share sheet is now on top of the review screen; close it before touching the player again.
+        InstrumentationRegistry.getInstrumentation().uiAutomation
+            .performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+        Thread.sleep(SETTLE_MS)
+        waitForTag(ReviewTags.ZOOM_AREA)
         composeRule.onNodeWithTag(ReviewTags.ZOOM_AREA).performTouchInput {
             pinch(
                 Offset(centerX - 20, centerY),
