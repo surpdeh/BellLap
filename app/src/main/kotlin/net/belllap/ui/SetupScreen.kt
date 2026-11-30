@@ -1,5 +1,6 @@
 package net.belllap.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import net.belllap.core.model.BellSensitivity
 import net.belllap.core.model.CameraCapabilities
 import net.belllap.core.model.CameraFacing
@@ -58,10 +61,10 @@ fun SetupScreen(
     onOpenSystemSettings: () -> Unit,
     modifier: Modifier = Modifier,
     onStandby: () -> Unit = {},
-    onDetectLine: () -> Unit = {},
+    /** Auto: finds a line in the current camera frame. The result goes into the draft, not into the settings. */
+    onDetectLine: suspend () -> DetectOutcome = { DetectOutcome(null, detectMessageFor(false, null)) },
     onReportProblem: (() -> Unit)? = null,
     onReview: (() -> Unit)? = null,
-    detectMessage: String? = null,
     mode: String = "SETUP",
     facings: Set<CameraFacing>? = null,
     /** Whether this device passed the locked-screen self-test (F33). */
@@ -82,14 +85,16 @@ fun SetupScreen(
         } else {
             PermissionRationale(permission, onRequestPermissions, onOpenSystemSettings)
         }
-        var lineEditing by rememberSaveable { mutableStateOf(false) }
+        var lineEdit by rememberSaveable(stateSaver = LineEditSaver) { mutableStateOf<LineEdit>(LineEdit.Off) }
+        val editing = lineEdit as? LineEdit.Editing
+        BackHandler(enabled = editing != null) { lineEdit = LineEdit.Off }
         if (permission == PermissionUi.GRANTED) {
             FinishLineOverlay(
-                line = settings.finishLine,
+                line = if (editing != null) editing.draft else settings.finishLine,
                 mapping = mapping,
                 frameAspect = settings.resolution.width.toFloat() / settings.resolution.height,
-                editing = lineEditing,
-                onLineChange = onFinishLineChange,
+                editing = editing != null,
+                onLineChange = { lineEdit = LineEdit.Editing(it) },
             )
         }
         StatusOverlay(
@@ -99,7 +104,27 @@ fun SetupScreen(
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(16.dp),
         )
-        if (permission == PermissionUi.GRANTED) {
+        if (permission == PermissionUi.GRANTED && editing != null) {
+            val scope = rememberCoroutineScope()
+            LineEditControls(
+                edit = editing,
+                onSet = {
+                    editing.draft?.let(onFinishLineChange)
+                    lineEdit = LineEdit.Off
+                },
+                onCancel = { lineEdit = LineEdit.Off },
+                onClear = { lineEdit = LineEdit.Editing(null) },
+                onAuto = {
+                    scope.launch {
+                        val found = onDetectLine()
+                        // Cancel or Set while detecting wins: a late result must not reopen the editor.
+                        (lineEdit as? LineEdit.Editing)?.let { now ->
+                            lineEdit = LineEdit.Editing(found.line ?: now.draft, found.message)
+                        }
+                    }
+                },
+            )
+        } else if (permission == PermissionUi.GRANTED) {
             Button(
                 onClick = { onSettingsOpenChange(!settingsOpen) },
                 modifier = Modifier
@@ -117,62 +142,36 @@ fun SetupScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Button(
-                        onClick = { lineEditing = !lineEditing },
+                        onClick = { lineEdit = LineEdit.Editing(settings.finishLine) },
                         modifier = Modifier.testTag(TestTags.LINE_BUTTON),
-                    ) { Text(if (lineEditing) "Done" else "Finish line") }
-                    Button(
-                        onClick = {
-                            lineEditing = true
-                            onDetectLine()
-                        },
-                        modifier = Modifier.testTag(TestTags.DETECT_BUTTON),
-                    ) { Text("Detect line") }
+                    ) { Text("Finish line") }
                     ReviewButton(onReview)
                     ReportProblemButton(onReportProblem)
-                    detectMessage?.let {
-                        Text(
-                            it,
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier
-                                .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                                .testTag(TestTags.DETECT_MESSAGE),
-                        )
-                    }
-                    if (lineEditing && settings.finishLine != null) {
-                        Button(
-                            onClick = { onFinishLineChange(null) },
-                            modifier = Modifier.testTag(TestTags.LINE_CLEAR_BUTTON),
-                        ) { Text("Clear") }
-                    }
                 }
+                Button(
+                    onClick = onStandby,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .windowInsetsPadding(WindowInsets.safeDrawing)
+                        .padding(24.dp)
+                        .testTag(TestTags.STANDBY_BUTTON),
+                ) { Text("Standby") }
             }
-        }
-        if (permission == PermissionUi.GRANTED && !settingsOpen) {
-            Button(
-                onClick = onStandby,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(24.dp)
-                    .testTag(TestTags.STANDBY_BUTTON),
-            ) { Text("Standby") }
-        }
-        if (settingsOpen && permission == PermissionUi.GRANTED) {
-            SettingsOverlay(
-                settings = settings,
-                capabilities = capabilities,
-                facings = facings,
-                screenLockAvailable = screenLockAvailable,
-                selfTest = selfTest,
-                onRunSelfTest = onRunSelfTest,
-                onChange = onSettingsChange,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(top = 72.dp, end = 16.dp, bottom = 16.dp),
-            )
+            if (settingsOpen) {
+                SettingsOverlay(
+                    settings = settings,
+                    capabilities = capabilities,
+                    facings = facings,
+                    screenLockAvailable = screenLockAvailable,
+                    selfTest = selfTest,
+                    onRunSelfTest = onRunSelfTest,
+                    onChange = onSettingsChange,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .windowInsetsPadding(WindowInsets.safeDrawing)
+                        .padding(top = 72.dp, end = 16.dp, bottom = 16.dp),
+                )
+            }
         }
     }
 }

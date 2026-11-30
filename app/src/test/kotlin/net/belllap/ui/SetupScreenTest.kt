@@ -1,12 +1,14 @@
 package net.belllap.ui
 
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -33,7 +35,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SetupScreenTest {
     @get:Rule
-    val composeRule = createComposeRule()
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     // 30 fps only, 720p and 1080p only: the 60 fps and 2160p chips must be disabled.
     private val caps = CameraCapabilities(
@@ -50,6 +52,9 @@ class SetupScreenTest {
         onLine: (FinishLine?) -> Unit = {},
         onStandby: () -> Unit = {},
         facings: Set<CameraFacing>? = null,
+        onDetect: suspend () -> DetectOutcome = { DetectOutcome(null, "") },
+        onReview: (() -> Unit)? = null,
+        onReport: (() -> Unit)? = null,
     ) = SetupScreen(
         settings = settings,
         capabilities = caps,
@@ -62,6 +67,9 @@ class SetupScreenTest {
         onRequestPermissions = {},
         onOpenSystemSettings = {},
         onStandby = onStandby,
+        onDetectLine = onDetect,
+        onReview = onReview,
+        onReportProblem = onReport,
         preview = { CameraPreviewPlaceholder() },
     )
 
@@ -186,59 +194,226 @@ class SetupScreenTest {
 
     // The test window is 320x470 dp-ish; the 16:9 frame is letterboxed, so tests read the overlay size.
     private val stored = FinishLine(NormPoint(0.5f, 0.2f), NormPoint(0.5f, 0.8f))
+    private val detected = FinishLine(NormPoint(0.3f, 0.1f), NormPoint(0.35f, 0.9f))
+
+    private fun drawVerticalLine() = composeRule.onNodeWithTag(TestTags.LINE_EDITOR).performTouchInput {
+        // Drag across the vertical middle of the frame; the frame fills the width.
+        swipe(Offset(width * 0.5f, height * 0.3f), Offset(width * 0.5f, height * 0.7f), 200)
+    }
+
+    private fun dragStoredStartHandleTo(x: Float) = composeRule.onNodeWithTag(TestTags.LINE_EDITOR).performTouchInput {
+        val frameH = width * 9f / 16f
+        val top = (height - frameH) / 2f
+        val handle = Offset(width * 0.5f, top + frameH * 0.2f)
+        swipe(handle, Offset(width * x, handle.y), 200)
+    }
 
     @Test
-    fun drawingByDraggingEmitsNormalisedLine() {
-        var latest: FinishLine? = null
-        composeRule.setContent { Screen(onLine = { latest = it }) }
+    fun drawingByDraggingEmitsNormalisedLineOnlyOnSet() {
+        val saved = mutableListOf<FinishLine?>()
+        composeRule.setContent { Screen(onLine = { saved += it }) }
         composeRule.onNodeWithTag(TestTags.LINE_BUTTON).performClick()
 
-        composeRule.onNodeWithTag(TestTags.LINE_EDITOR).performTouchInput {
-            // Drag across the vertical middle of the frame; the frame fills the width.
-            swipe(Offset(width * 0.5f, height * 0.3f), Offset(width * 0.5f, height * 0.7f), 200)
-        }
-        val line = latest!!
+        drawVerticalLine()
+        assertTrue("a drag alone must not save", saved.isEmpty())
+        composeRule.onNodeWithTag(TestTags.LINE_SET_BUTTON).performClick()
+
+        val line = saved.single()!!
         assertEquals(0.5f, line.start.x, 0.02f)
         assertEquals(0.5f, line.end.x, 0.02f)
         assertTrue(line.start.y < line.end.y)
+        composeRule.onNodeWithTag(TestTags.LINE_EDITOR).assertDoesNotExist()
     }
 
     @Test
     fun draggingAnEndpointHandleMovesOnlyThatEndpoint() {
-        var latest: FinishLine? = null
-        composeRule.setContent { Screen(settings = CaptureSettings(finishLine = stored), onLine = { latest = it }) }
+        val saved = mutableListOf<FinishLine?>()
+        composeRule.setContent { Screen(settings = CaptureSettings(finishLine = stored), onLine = { saved += it }) }
         composeRule.onNodeWithTag(TestTags.LINE_BUTTON).performClick()
 
-        composeRule.onNodeWithTag(TestTags.LINE_EDITOR).performTouchInput {
-            val frameH = width * 9f / 16f
-            val top = (height - frameH) / 2f
-            val handle = Offset(width * 0.5f, top + frameH * 0.2f)
-            swipe(handle, Offset(width * 0.8f, handle.y), 200)
-        }
-        val line = latest!!
+        dragStoredStartHandleTo(0.8f)
+        composeRule.onNodeWithTag(TestTags.LINE_SET_BUTTON).performClick()
+
+        val line = saved.single()!!
         assertEquals(0.8f, line.start.x, 0.03f)
         assertEquals(0.2f, line.start.y, 0.03f)
         assertEquals(stored.end, line.end)
     }
 
     @Test
-    fun clearButtonRemovesTheLine() {
-        var latest: FinishLine? = stored
-        composeRule.setContent { Screen(settings = CaptureSettings(finishLine = stored), onLine = { latest = it }) }
+    fun cancelRestoresTheSavedLine() {
+        val saved = mutableListOf<FinishLine?>()
+        composeRule.setContent { Screen(settings = CaptureSettings(finishLine = stored), onLine = { saved += it }) }
         composeRule.onNodeWithTag(TestTags.LINE_BUTTON).performClick()
+        dragStoredStartHandleTo(0.8f)
+        composeRule.onNodeWithTag(TestTags.LINE_CANCEL_BUTTON).performClick()
+
+        assertTrue("cancel must not save", saved.isEmpty())
+        composeRule.onNodeWithTag(TestTags.LINE_EDITOR).assertDoesNotExist()
+        // Editing again starts from the saved line, not from the dropped draft.
+        composeRule.onNodeWithTag(TestTags.LINE_BUTTON).performClick()
+        composeRule.onNodeWithTag(TestTags.LINE_SET_BUTTON).performClick()
+        assertEquals(stored, saved.single())
+    }
+
+    @Test
+    fun backGestureCancelsEditing() {
+        val saved = mutableListOf<FinishLine?>()
+        composeRule.setContent { Screen(settings = CaptureSettings(finishLine = stored), onLine = { saved += it }) }
+        composeRule.onNodeWithTag(TestTags.LINE_BUTTON).performClick()
+        dragStoredStartHandleTo(0.8f)
+
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+
+        assertTrue(saved.isEmpty())
+        composeRule.onNodeWithTag(TestTags.LINE_EDITOR).assertDoesNotExist()
+        composeRule.onNodeWithTag(TestTags.LINE_BUTTON).assertIsDisplayed()
+    }
+
+    @Test
+    fun setIsDisabledWhileTheDraftIsEmpty() {
+        val saved = mutableListOf<FinishLine?>()
+        composeRule.setContent { Screen(onLine = { saved += it }) }
+        composeRule.onNodeWithTag(TestTags.LINE_BUTTON).performClick()
+        composeRule.onNodeWithTag(TestTags.LINE_SET_BUTTON).assertIsNotEnabled().performClick()
+        assertTrue(saved.isEmpty())
+
+        drawVerticalLine()
+        composeRule.onNodeWithTag(TestTags.LINE_SET_BUTTON).assertIsEnabled()
+    }
+
+    @Test
+    fun clearEmptiesTheDraftWithoutTouchingTheSavedLine() {
+        val saved = mutableListOf<FinishLine?>()
+        composeRule.setContent { Screen(settings = CaptureSettings(finishLine = stored), onLine = { saved += it }) }
+        composeRule.onNodeWithTag(TestTags.LINE_BUTTON).performClick()
+        composeRule.onNodeWithTag(TestTags.LINE_SET_BUTTON).assertIsEnabled()
         composeRule.onNodeWithTag(TestTags.LINE_CLEAR_BUTTON).performClick()
-        assertNull(latest)
+
+        composeRule.onNodeWithTag(TestTags.LINE_SET_BUTTON).assertIsNotEnabled()
+        composeRule.onNodeWithTag(TestTags.LINE_CLEAR_BUTTON).assertDoesNotExist()
+        assertTrue(saved.isEmpty())
+    }
+
+    @Test
+    fun clearIsOfferedOnlyWhileADraftExists() {
+        composeRule.setContent { Screen() }
+        composeRule.onNodeWithTag(TestTags.LINE_BUTTON).performClick()
+        composeRule.onNodeWithTag(TestTags.LINE_CLEAR_BUTTON).assertDoesNotExist()
+        drawVerticalLine()
+        composeRule.onNodeWithTag(TestTags.LINE_CLEAR_BUTTON).assertIsDisplayed()
     }
 
     @Test
     fun tinyDragIsDiscarded() {
-        var calls = 0
-        composeRule.setContent { Screen(onLine = { calls++ }) }
+        composeRule.setContent { Screen() }
         composeRule.onNodeWithTag(TestTags.LINE_BUTTON).performClick()
         composeRule.onNodeWithTag(TestTags.LINE_EDITOR).performTouchInput {
             swipe(Offset(width * 0.5f, height * 0.5f), Offset(width * 0.5f + 2f, height * 0.5f), 100)
         }
-        assertEquals(0, calls)
+        composeRule.onNodeWithTag(TestTags.LINE_SET_BUTTON).assertIsNotEnabled()
+    }
+
+    @Test
+    fun editingHidesEveryOtherControl() {
+        composeRule.setContent { Screen(onReview = {}, onReport = {}) }
+        val topLevel = listOf(
+            TestTags.SETTINGS_BUTTON,
+            TestTags.REVIEW_BUTTON,
+            TestTags.REPORT_BUTTON,
+            TestTags.STANDBY_BUTTON,
+        )
+        for (tag in topLevel) composeRule.onNodeWithTag(tag).assertIsDisplayed()
+        composeRule.onNodeWithTag(TestTags.LINE_BUTTON).performClick()
+
+        for (tag in listOf(
+            TestTags.SETTINGS_BUTTON,
+            TestTags.SETTINGS_OVERLAY,
+            TestTags.REVIEW_BUTTON,
+            TestTags.REPORT_BUTTON,
+            TestTags.STANDBY_BUTTON,
+            TestTags.LINE_BUTTON,
+        )) {
+            composeRule.onNodeWithTag(tag).assertDoesNotExist()
+        }
+        composeRule.onNodeWithTag(TestTags.LINE_CANCEL_BUTTON).assertIsDisplayed()
+        composeRule.onNodeWithTag(TestTags.DETECT_BUTTON).assertIsDisplayed()
+        composeRule.onNodeWithTag(TestTags.LINE_SET_BUTTON).assertIsDisplayed()
+    }
+
+    @Test
+    fun setupOffersNoDetectButtonOutsideEditing() {
+        composeRule.setContent { Screen() }
+        composeRule.onNodeWithTag(TestTags.DETECT_BUTTON).assertDoesNotExist()
+        composeRule.onNodeWithTag(TestTags.LINE_TIP).assertDoesNotExist()
+    }
+
+    @Test
+    fun editingShowsTheDefaultTip() {
+        composeRule.setContent { Screen() }
+        composeRule.onNodeWithTag(TestTags.LINE_BUTTON).performClick()
+        composeRule.onNodeWithTag(TestTags.LINE_TIP).assertTextEquals("Touch and drag to set the finish line")
+    }
+
+    @Test
+    fun autoPutsTheDetectedLineInTheDraftWithoutSaving() {
+        val saved = mutableListOf<FinishLine?>()
+        val message = "Line suggested (84% sure). Drag the ends to adjust."
+        composeRule.setContent {
+            Screen(onLine = { saved += it }, onDetect = { DetectOutcome(detected, message) })
+        }
+        composeRule.onNodeWithTag(TestTags.LINE_BUTTON).performClick()
+        composeRule.onNodeWithTag(TestTags.LINE_SET_BUTTON).assertIsNotEnabled()
+        composeRule.onNodeWithTag(TestTags.DETECT_BUTTON).performClick()
+
+        assertTrue("auto must not save", saved.isEmpty())
+        composeRule.onNodeWithTag(TestTags.LINE_TIP).assertTextEquals(message)
+        composeRule.onNodeWithTag(TestTags.LINE_EDITOR).assertIsDisplayed()
+        composeRule.onNodeWithTag(TestTags.LINE_SET_BUTTON).assertIsEnabled().performClick()
+        assertEquals(detected, saved.single())
+    }
+
+    @Test
+    fun autoThatFindsNothingKeepsTheDraftAndShowsTheMessage() {
+        val saved = mutableListOf<FinishLine?>()
+        composeRule.setContent {
+            Screen(
+                settings = CaptureSettings(finishLine = stored),
+                onLine = { saved += it },
+                onDetect = { DetectOutcome(null, "No white line found. Draw it by hand.") },
+            )
+        }
+        composeRule.onNodeWithTag(TestTags.LINE_BUTTON).performClick()
+        composeRule.onNodeWithTag(TestTags.DETECT_BUTTON).performClick()
+
+        composeRule.onNodeWithTag(TestTags.LINE_TIP).assertTextEquals("No white line found. Draw it by hand.")
+        composeRule.onNodeWithTag(TestTags.LINE_SET_BUTTON).performClick()
+        assertEquals(stored, saved.single())
+    }
+
+    @Test
+    fun cancelAfterAutoDropsTheDetectedLine() {
+        val saved = mutableListOf<FinishLine?>()
+        composeRule.setContent {
+            Screen(onLine = { saved += it }, onDetect = { DetectOutcome(detected, "found") })
+        }
+        composeRule.onNodeWithTag(TestTags.LINE_BUTTON).performClick()
+        composeRule.onNodeWithTag(TestTags.DETECT_BUTTON).performClick()
+        composeRule.onNodeWithTag(TestTags.LINE_CANCEL_BUTTON).performClick()
+
+        assertTrue(saved.isEmpty())
+        composeRule.onNodeWithTag(TestTags.LINE_BUTTON).performClick()
+        composeRule.onNodeWithTag(TestTags.LINE_SET_BUTTON).assertIsNotEnabled()
+    }
+
+    @Test
+    fun editStateRoundTripsThroughTheSaver() {
+        val scope = SaverScope { true }
+        for (edit in listOf(LineEdit.Off, LineEdit.Editing(null), LineEdit.Editing(detected, "found"))) {
+            val saved = with(LineEditSaver) { scope.save(edit) }!!
+            assertEquals(edit, LineEditSaver.restore(saved))
+        }
     }
 
     @Test
@@ -250,28 +425,14 @@ class SetupScreenTest {
     }
 
     @Test
-    fun detectButtonRequestsDetectionAndEntersEditing() {
-        var detects = 0
+    fun detectLineScreenshot() {
         composeRule.setContent {
-            SetupScreen(
-                settings = CaptureSettings(finishLine = stored),
-                capabilities = caps,
-                permission = PermissionUi.GRANTED,
-                settingsOpen = false,
-                onSettingsOpenChange = {},
-                onSettingsChange = {},
-                onFinishLineChange = {},
-                onRequestPermissions = {},
-                onOpenSystemSettings = {},
-                onDetectLine = { detects++ },
-                detectMessage = "Line suggested (84% sure). Drag the ends to adjust.",
-                preview = { CameraPreviewPlaceholder() },
+            Screen(
+                onDetect = { DetectOutcome(stored, "Line suggested (84% sure). Drag the ends to adjust.") },
             )
         }
+        composeRule.onNodeWithTag(TestTags.LINE_BUTTON).performClick()
         composeRule.onNodeWithTag(TestTags.DETECT_BUTTON).performClick()
-        assertEquals(1, detects)
-        composeRule.onNodeWithTag(TestTags.LINE_EDITOR).assertIsDisplayed()
-        composeRule.onNodeWithTag(TestTags.DETECT_MESSAGE).assertIsDisplayed()
         composeRule.onNodeWithTag(TestTags.SETUP_SCREEN)
             .captureRoboImage("src/test/screenshots/setup_detect_line.png")
     }
