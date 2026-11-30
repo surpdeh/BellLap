@@ -76,9 +76,11 @@ class ReplayRaceSynthTest {
      */
     @Test
     fun journeyAtRealTimeShowsEveryMode() {
+        val testStart = SystemClock.elapsedRealtime()
         TestEvidence.awaitPreviewContent { timeoutMs, condition -> composeRule.waitUntil(timeoutMs, condition) }
         Thread.sleep(HOLD_MS) // let the preview settle, as LaunchTest does
         TestEvidence.awaitPreviewContent { timeoutMs, condition -> composeRule.waitUntil(timeoutMs, condition) }
+        logTiming("journey", "setup_preview", testStart)
         TestEvidence.screenshot("10-journey-setup-with-debug-entry")
         composeRule.onNodeWithTag(ReplayTags.OPEN).performClick()
         composeRule.waitForIdle()
@@ -98,9 +100,15 @@ class ReplayRaceSynthTest {
             "ARMED" to "15-journey-armed",
             "ACQUISITION" to "16-journey-acquisition-flag",
         )) {
+            val waitStart = SystemClock.elapsedRealtime()
             composeRule.waitUntil(MODE_TIMEOUT_MS) { textOf(ReplayTags.STATE) == mode }
+            logTiming("journey", "wait_${mode.lowercase()}", waitStart)
+            val shotStart = SystemClock.elapsedRealtime()
             composeRule.waitForIdle()
+            logTiming("journey", "idle_${mode.lowercase()}", shotStart)
+            val takeStart = SystemClock.elapsedRealtime()
             TestEvidence.screenshot(shot)
+            logTiming("journey", "shot_${mode.lowercase()}", takeStart)
         }
         awaitReplayFinished("journey")
         logTiming("journey", "total", start)
@@ -110,6 +118,7 @@ class ReplayRaceSynthTest {
         Thread.sleep(HOLD_MS)
         TestEvidence.screenshot("17-journey-done-event-list")
         assertEquals("replay events in events.jsonl", expectedSequence(), replayedTransitions())
+        logTiming("journey", "test_total", testStart)
     }
 
     private fun expectedSequence(): List<String> {
