@@ -133,10 +133,11 @@ fun StandbyScreen(
                 .testTag(TestTags.STOP_BUTTON),
         ) { Text("Stop", color = Color.White) }
         if (askStop && confirmStop) {
+            val copy = stopDialogCopy(inner)
             AlertDialog(
                 onDismissRequest = { askStop = false },
-                title = { Text("Stop the session?") },
-                text = { Text("A finish may be on the way. Stopping ends the session.") },
+                title = { Text(copy.title) },
+                text = { Text(copy.body) },
                 confirmButton = {
                     TextButton(
                         onClick = {
@@ -144,7 +145,7 @@ fun StandbyScreen(
                             onStop()
                         },
                         modifier = Modifier.testTag(TestTags.STOP_CONFIRM_BUTTON),
-                    ) { Text("Stop session") }
+                    ) { Text(copy.confirm) }
                 },
                 dismissButton = {
                     TextButton(
@@ -156,6 +157,25 @@ fun StandbyScreen(
             )
         }
     }
+}
+
+internal data class StopDialogCopy(val title: String, val body: String, val confirm: String)
+
+/**
+ * What Stop does depends on the mode: in ACQUISITION it ends the recording (saved with its sidecar) and returns
+ * to ARMED; in ARMED it ends the session.
+ */
+internal fun stopDialogCopy(state: State): StopDialogCopy = when (state) {
+    is State.Acquisition -> StopDialogCopy(
+        title = "Stop recording?",
+        body = "The finish is being recorded. Stopping ends the recording, saves it and returns to armed.",
+        confirm = "Stop recording",
+    )
+    else -> StopDialogCopy(
+        title = "Stop the session?",
+        body = "A finish may be on the way. Stopping ends the session.",
+        confirm = "Stop session",
+    )
 }
 
 internal data class ModeChipColors(val container: Color, val content: Color)

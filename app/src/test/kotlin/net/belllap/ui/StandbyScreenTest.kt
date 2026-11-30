@@ -58,6 +58,15 @@ class StandbyScreenTest {
     }
 
     @Test
+    fun acquisitionStopDialogSaysItEndsTheRecording() {
+        composeRule.setContent { StandbyScreen(State.Acquisition(flagVisible = false), listening, {}, {}) }
+        composeRule.onNodeWithTag(TestTags.STOP_BUTTON).performClick()
+        composeRule.onNodeWithTag(TestTags.STOP_CONFIRM_BUTTON).assertTextContains("Stop recording")
+        assertEquals("Stop the session?", stopDialogCopy(State.Armed).title)
+        assertEquals("Stop recording?", stopDialogCopy(State.Acquisition(flagVisible = false)).title)
+    }
+
+    @Test
     fun stopInAcquisitionNeedsConfirmation() {
         var stop = 0
         composeRule.setContent { StandbyScreen(State.Acquisition(flagVisible = false), listening, {}, { stop++ }) }
@@ -139,6 +148,14 @@ class StandbyScreenTest {
     fun armingScreenshot() {
         composeRule.setContent { StandbyScreen(State.Arming, listening, {}, {}) }
         composeRule.onNodeWithTag(TestTags.STANDBY_SCREEN).captureRoboImage("src/test/screenshots/standby_arming.png")
+    }
+
+    @Test
+    fun acquisitionStopConfirmScreenshot() {
+        composeRule.setContent { StandbyScreen(State.Acquisition(flagVisible = false), listening, {}, {}) }
+        composeRule.onNodeWithTag(TestTags.STOP_BUTTON).performClick()
+        composeRule.onNodeWithTag(TestTags.STOP_DIALOG).assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/standby_stop_confirm_acquisition.png")
     }
 
     @Test
