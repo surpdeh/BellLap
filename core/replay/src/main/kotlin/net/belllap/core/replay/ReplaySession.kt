@@ -53,6 +53,7 @@ class ReplaySession(
 
     suspend fun run(speed: ReplaySpeed = ReplaySpeed.FAST) {
         var lastPts = 0L
+        val paceStartNs = System.nanoTime()
         step(Event.StandbyRequested, 0)
         coroutineScope {
             val chunks = channelOf(audio.chunks())
@@ -64,8 +65,11 @@ class ReplaySession(
                 val f = frame
                 val takeChunk = f == null || (c != null && c.ptsNs <= f.ptsNs)
                 val pts = if (c != null && takeChunk) c.ptsNs else checkNotNull(f).ptsNs
-                if (speed == ReplaySpeed.REAL_TIME && pts > lastPts) {
-                    timed(ReplayProbe.SLEEP) { delay((pts - lastPts) / NS_PER_MS) }
+                if (speed == ReplaySpeed.REAL_TIME) {
+                    // Pace against the start of the run, not the previous step: a late wake-up or a slow detector
+                    // is caught up on the next step instead of adding to every later step.
+                    val waitMs = (pts - (System.nanoTime() - paceStartNs)) / NS_PER_MS
+                    if (waitMs > 0) timed(ReplayProbe.SLEEP) { delay(waitMs) }
                 }
                 lastPts = maxOf(lastPts, pts)
                 fireTimeouts(pts)

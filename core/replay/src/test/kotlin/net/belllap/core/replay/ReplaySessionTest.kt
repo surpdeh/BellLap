@@ -87,4 +87,24 @@ class ReplaySessionTest {
             rec.transitions.map { it.substringBefore('@') },
         )
     }
+
+    @Test
+    fun realTimePacingCatchesUpAfterASlowStep() {
+        // 2 s of 10 fps frames, each frame costing 50 ms in the flag detector. Pacing each gap on its own would add
+        // the 50 ms to every step (about 3 s); pacing against the start of the run stays near the 2 s clip length.
+        val slow = Detectors(
+            bell = BellDetector { false },
+            flag = FlagDetector {
+                Thread.sleep(50)
+                false
+            },
+            crossing = CrossingDetector { false },
+        )
+        val audio = PcmAudioSource(ShortArray(rate * 2), rate, chunkMs = 20)
+        val start = System.nanoTime()
+        runBlocking { ReplaySession(audio, frames(2), slow, Recorder()).run(ReplaySpeed.REAL_TIME) }
+        val elapsedMs = (System.nanoTime() - start) / 1_000_000
+        assertTrue("took $elapsedMs ms, less than the 2 s clip", elapsedMs >= 1_900)
+        assertTrue("took $elapsedMs ms, slow steps added up", elapsedMs < 2_700)
+    }
 }

@@ -56,9 +56,10 @@ class ReplayRaceSynthTest {
     }
 
     /**
-     * A 1 s arm delay instead of 10 s: the replay still goes ARMING to ARMED on the delay, and the 10 s value is
-     * covered on the JVM by ReplaySessionTest.armDelayAndFlagTimeoutAreMeasuredInPts. The bell is at 2 s and the
-     * flag at 15 s in race_synth, so the event sequence is unchanged.
+     * A 3 s arm delay instead of 10 s, long enough for the ARMING screenshot. The replay still goes ARMING to ARMED
+     * on the delay, and the 10 s value is covered on the JVM by
+     * ReplaySessionTest.armDelayAndFlagTimeoutAreMeasuredInPts. The sequence is unchanged: the flag appears long
+     * after the delay has elapsed.
      */
     @Before
     fun shortenArmDelay() {
@@ -201,6 +202,6 @@ class ReplayRaceSynthTest {
         const val TIMEOUT_MS = 180_000L
         const val MODE_TIMEOUT_MS = 90_000L
         const val HOLD_MS = 2_000L
-        const val ARM_DELAY_MS = 1_000L
+        const val ARM_DELAY_MS = 3_000L
     }
 }
