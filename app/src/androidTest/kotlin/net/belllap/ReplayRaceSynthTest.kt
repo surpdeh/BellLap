@@ -24,7 +24,12 @@ import org.junit.Rule
 import org.junit.Test
 import java.io.File
 
-/** F24: replays race_synth (real MP4 decode, WAV source, state machine) from the debug menu and checks the log. */
+/**
+ * F24: replays race_synth (real MP4 decode, WAV source, state machine) from the debug menu and checks the log.
+ * One replay serves both the screenshots and the event-sequence assertion: a second fast-speed replay asserting the
+ * same sequence took about 100 s of CI time (the replay is compute-bound on the emulator) and added no coverage the
+ * JVM `ReplaySessionTest` lacks.
+ */
 class ReplayRaceSynthTest {
     @get:Rule(order = 0)
     val permissions: GrantPermissionRule =
@@ -62,20 +67,6 @@ class ReplayRaceSynthTest {
     @After
     fun restoreArmDelay() {
         ReplayOptions.config = SessionConfig()
-    }
-
-    @Test
-    fun replaysRaceSynthAndLogsTheEventSequence() {
-        composeRule.onNodeWithTag(ReplayTags.OPEN).performClick()
-        composeRule.onNodeWithTag(ReplayTags.RUN_RACE_SYNTH).performClick()
-
-        awaitReplayFinished("replaysRaceSynth")
-        composeRule.onNodeWithTag(ReplayTags.STATE).assertTextEquals("SETUP")
-        composeRule.waitForIdle()
-        Thread.sleep(HOLD_MS)
-        TestEvidence.screenshot("02-replay-race-synth-done")
-
-        assertEquals("replay events in events.jsonl", expectedSequence(), replayedTransitions())
     }
 
     /**
