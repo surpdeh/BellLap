@@ -2,7 +2,6 @@ package net.belllap.review
 
 import android.content.Context
 import android.content.Intent
-import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,7 +48,6 @@ fun ReviewScreen(
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     var items by remember { mutableStateOf<List<Acquisition>>(emptyList()) }
     val scope = rememberCoroutineScope()
-    BackHandler { if (openId != null) openId = null else onClose() }
     val io = rememberStoreDispatcher()
 
     suspend fun reload() {
