@@ -32,6 +32,7 @@ import net.belllap.core.statemachine.BeepSink
 import net.belllap.core.statemachine.Cue
 import net.belllap.core.statemachine.Effect
 import net.belllap.core.statemachine.Event
+import net.belllap.core.statemachine.SessionConfig
 import net.belllap.core.statemachine.SessionMachine
 import net.belllap.core.statemachine.State
 import net.belllap.core.statemachine.cueOrNull
@@ -90,7 +91,7 @@ class SessionController(
     /** Called with each finished self-test run, so the app can persist the pass for this device. */
     private val onSelfTestVerdict: (SelfTestVerdict) -> Unit = {},
 ) : SessionHost {
-    private val machine = SessionMachine(nowMs = nowMs())
+    private var machine = SessionMachine(nowMs = nowMs())
     private val mutableState = MutableStateFlow<State>(machine.state)
     private val mutableBell = MutableStateFlow(BellStatus())
 
@@ -121,6 +122,16 @@ class SessionController(
 
     /** The latest recording problem for the user (storage guard, camera), or null. Cleared when a recording starts. */
     val notice: StateFlow<String?> = mutableNotice.asStateFlow()
+
+    /**
+     * Replaces the machine's timeouts, for instrumented tests that cannot wait the production 10 s arm delay.
+     * Only valid in SETUP; production code never calls it.
+     */
+    @Synchronized
+    fun overrideConfigForTest(config: SessionConfig) {
+        check(machine.state == State.Setup) { "config can only change in SETUP, was ${machine.state}" }
+        machine = SessionMachine(config, nowMs = nowMs())
+    }
 
     @Synchronized
     fun updateSettings(new: CaptureSettings) {

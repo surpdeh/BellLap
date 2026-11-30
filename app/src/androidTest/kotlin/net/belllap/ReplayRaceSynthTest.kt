@@ -11,11 +11,14 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import net.belllap.core.log.EventLog
 import net.belllap.core.log.StateTransition
+import net.belllap.core.statemachine.SessionConfig
 import net.belllap.debug.ReplayController
+import net.belllap.debug.ReplayOptions
 import net.belllap.debug.ReplayTags
 import net.belllap.testing.fixtures.Fixtures
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -44,6 +47,21 @@ class ReplayRaceSynthTest {
             assets.open("$ASSET_DIR/$name").use { input -> File(dir, name).outputStream().use { input.copyTo(it) } }
         }
         android.util.Log.i("BellLapReplay", "host-encoded media placed: ${names.toList()}")
+    }
+
+    /**
+     * A 1 s arm delay instead of 10 s: the replay still goes ARMING to ARMED on the delay, and the 10 s value is
+     * covered on the JVM by ReplaySessionTest.armDelayAndFlagTimeoutAreMeasuredInPts. The bell is at 2 s and the
+     * flag at 15 s in race_synth, so the event sequence is unchanged.
+     */
+    @Before
+    fun shortenArmDelay() {
+        ReplayOptions.config = SessionConfig(armDelayMs = ARM_DELAY_MS)
+    }
+
+    @After
+    fun restoreArmDelay() {
+        ReplayOptions.config = SessionConfig()
     }
 
     @Test
@@ -169,5 +187,6 @@ class ReplayRaceSynthTest {
         const val TIMEOUT_MS = 180_000L
         const val MODE_TIMEOUT_MS = 90_000L
         const val HOLD_MS = 2_000L
+        const val ARM_DELAY_MS = 1_000L
     }
 }
