@@ -11,15 +11,23 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -29,6 +37,8 @@ import net.belllap.core.statemachine.State
 import net.belllap.session.BellStatus
 
 private val BellAmber = Color(0xFFFFB300)
+private val ChipRed = Color(0xFFB71C1C)
+private val ChipNeutral = Color(0xFFE0E0E0)
 private val NoticeRed = Color(0xFFFF8A80)
 
 /**
@@ -49,13 +59,18 @@ fun StandbyScreen(
     onReview: (() -> Unit)? = null,
 ) {
     val inner = if (state is State.Review) state.underlying else state
+    // Stop ends the session, so in ARMED and ACQUISITION (a finish may be on the way) it asks first. In
+    // STANDBY nothing is recorded yet. ARMING lasts seconds, has recorded nothing and is where a false bell
+    // is cancelled, so it acts at once too.
+    val confirmStop = inner == State.Armed || inner is State.Acquisition
+    var askStop by rememberSaveable { mutableStateOf(false) }
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black)
             .testTag(TestTags.STANDBY_SCREEN),
     ) {
-        StatusOverlay(
+        ModeChip(
             mode = modeName(state),
             modifier = Modifier
                 .align(Alignment.TopStart)
@@ -99,24 +114,86 @@ fun StandbyScreen(
                 modifier = Modifier.testTag(TestTags.BELL_STATUS),
             )
         }
-        Box(
-            Modifier
-                .align(Alignment.TopEnd)
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(16.dp),
-        ) { ReviewButton(onReview) }
+        if (onReview != null) {
+            OutlinedButton(
+                onClick = onReview,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(16.dp)
+                    .testTag(TestTags.REVIEW_BUTTON),
+            ) { Text("Review", color = Color.White) }
+        }
         OutlinedButton(
-            onClick = onStop,
+            onClick = { if (confirmStop) askStop = true else onStop() },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(24.dp)
                 .testTag(TestTags.STOP_BUTTON),
         ) { Text("Stop", color = Color.White) }
+        if (askStop && confirmStop) {
+            AlertDialog(
+                onDismissRequest = { askStop = false },
+                title = { Text("Stop the session?") },
+                text = { Text("A finish may be on the way. Stopping ends the session.") },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            askStop = false
+                            onStop()
+                        },
+                        modifier = Modifier.testTag(TestTags.STOP_CONFIRM_BUTTON),
+                    ) { Text("Stop session") }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = { askStop = false },
+                        modifier = Modifier.testTag(TestTags.STOP_DISMISS_BUTTON),
+                    ) { Text("Keep going") }
+                },
+                modifier = Modifier.testTag(TestTags.STOP_DIALOG),
+            )
+        }
+    }
+}
+
+internal data class ModeChipColors(val container: Color, val content: Color)
+
+/** Chip colours by mode: STANDBY neutral, ARMING and ARMED amber, ACQUISITION red. Text keeps >= 4.5:1. */
+internal fun modeChipColors(mode: String): ModeChipColors = when (mode) {
+    "ARMING", "ARMED" -> ModeChipColors(BellAmber, Color.Black)
+    "ACQUISITION" -> ModeChipColors(ChipRed, Color.White)
+    else -> ModeChipColors(ChipNeutral, Color.Black)
+}
+
+/** WCAG 2.x contrast ratio of two opaque colours. */
+internal fun contrastRatio(a: Color, b: Color): Double {
+    val la = a.luminance().toDouble()
+    val lb = b.luminance().toDouble()
+    return (maxOf(la, lb) + LUMINANCE_OFFSET) / (minOf(la, lb) + LUMINANCE_OFFSET)
+}
+
+@Composable
+private fun ModeChip(mode: String, modifier: Modifier = Modifier) {
+    val colors = modeChipColors(mode)
+    Box(
+        modifier = modifier
+            .background(colors.container, RoundedCornerShape(8.dp))
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .testTag(TestTags.STATUS_OVERLAY),
+    ) {
+        Text(
+            text = mode,
+            color = colors.content,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.testTag(TestTags.STATUS_MODE),
+        )
     }
 }
 
 private const val BELL_BUTTON_DP = 220
+private const val LUMINANCE_OFFSET = 0.05
 
 fun modeName(state: State): String = when (state) {
     State.Setup -> "SETUP"
