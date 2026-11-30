@@ -31,6 +31,7 @@ class StandbyBellNowTest {
 
     @Test
     fun bellNowArmsFromStandby() {
+        composeRule.seedFinishLine()
         composeRule.onNodeWithTag(TestTags.STANDBY_BUTTON).performClick()
         composeRule.onNodeWithTag(TestTags.STANDBY_SCREEN).assertIsDisplayed()
         composeRule.onNodeWithTag(TestTags.STATUS_MODE).assertTextEquals("STANDBY")

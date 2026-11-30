@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -125,6 +126,7 @@ fun SetupScreen(
                 },
             )
         } else if (permission == PermissionUi.GRANTED) {
+            val hasLine = settings.finishLine != null
             Button(
                 onClick = { onSettingsOpenChange(!settingsOpen) },
                 modifier = Modifier
@@ -141,21 +143,49 @@ fun SetupScreen(
                         .padding(start = 16.dp, top = 64.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    // Without a line no crossing is ever marked, so Line is the next step: tertiary, not primary.
+                    val lineButtonColors = if (hasLine) {
+                        ButtonDefaults.buttonColors()
+                    } else {
+                        ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
+                    }
                     Button(
                         onClick = { lineEdit = LineEdit.Editing(settings.finishLine) },
+                        colors = lineButtonColors,
                         modifier = Modifier.testTag(TestTags.LINE_BUTTON),
                     ) { Text("Finish line") }
                     ReviewButton(onReview)
                     ReportProblemButton(onReportProblem)
                 }
-                Button(
-                    onClick = onStandby,
+                Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .windowInsetsPadding(WindowInsets.safeDrawing)
-                        .padding(24.dp)
-                        .testTag(TestTags.STANDBY_BUTTON),
-                ) { Text("Standby") }
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (!hasLine) {
+                        Text(
+                            text = "Set the finish line to unlock standby",
+                            color = Color.White,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier
+                                .background(Color.Black.copy(alpha = 0.6f), MaterialTheme.shapes.small)
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                                .testTag(TestTags.STANDBY_HINT),
+                        )
+                    }
+                    Button(
+                        onClick = onStandby,
+                        enabled = hasLine,
+                        colors = ButtonDefaults.buttonColors(
+                            disabledContainerColor = Color.White.copy(alpha = 0.2f),
+                            disabledContentColor = Color.White.copy(alpha = 0.7f),
+                        ),
+                        modifier = Modifier.testTag(TestTags.STANDBY_BUTTON),
+                    ) { Text("Standby") }
+                }
             }
             if (settingsOpen) {
                 SettingsOverlay(

@@ -2,6 +2,9 @@ package net.belllap.ui
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
@@ -139,11 +142,35 @@ class SetupScreenTest {
     }
 
     @Test
-    fun standbyButtonStartsStandby() {
+    fun standbyButtonStartsStandbyOnceALineIsSet() {
+        var standby = 0
+        composeRule.setContent { Screen(settings = CaptureSettings(finishLine = stored), onStandby = { standby++ }) }
+        composeRule.onNodeWithTag(TestTags.STANDBY_BUTTON).assertIsDisplayed().assertIsEnabled().performClick()
+        assertEquals(1, standby)
+        composeRule.onNodeWithTag(TestTags.STANDBY_HINT).assertDoesNotExist()
+    }
+
+    @Test
+    fun standbyIsDisabledWithoutALineAndTheHintPointsAtTheLineButton() {
         var standby = 0
         composeRule.setContent { Screen(onStandby = { standby++ }) }
-        composeRule.onNodeWithTag(TestTags.STANDBY_BUTTON).assertIsDisplayed().performClick()
-        assertEquals(1, standby)
+        composeRule.onNodeWithTag(TestTags.STANDBY_BUTTON).assertIsDisplayed().assertIsNotEnabled().performClick()
+        assertEquals(0, standby)
+        composeRule.onNodeWithTag(TestTags.STANDBY_HINT).assertIsDisplayed()
+            .assertTextEquals("Set the finish line to unlock standby")
+        composeRule.onNodeWithTag(TestTags.LINE_BUTTON).assertIsEnabled()
+    }
+
+    @Test
+    fun settingTheLineUnlocksStandby() {
+        var settings by mutableStateOf(CaptureSettings())
+        composeRule.setContent { Screen(settings = settings, onLine = { settings = settings.copy(finishLine = it) }) }
+        composeRule.onNodeWithTag(TestTags.STANDBY_BUTTON).assertIsNotEnabled()
+        composeRule.onNodeWithTag(TestTags.LINE_BUTTON).performClick()
+        drawVerticalLine()
+        composeRule.onNodeWithTag(TestTags.LINE_SET_BUTTON).performClick()
+        composeRule.onNodeWithTag(TestTags.STANDBY_BUTTON).assertIsEnabled()
+        composeRule.onNodeWithTag(TestTags.STANDBY_HINT).assertDoesNotExist()
     }
 
     @Test

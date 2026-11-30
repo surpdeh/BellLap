@@ -38,6 +38,7 @@ class AcquisitionRecordingTest {
     @Test
     fun recordNowWritesAnMp4AndAValidSidecar() {
         val dir = File(app.filesDir, "acquisitions").also { it.deleteRecursively() }
+        composeRule.seedFinishLine()
         composeRule.onNodeWithTag(TestTags.STANDBY_BUTTON).performClick()
         composeRule.onNodeWithTag(TestTags.BELL_NOW_BUTTON).performClick()
         composeRule.waitUntil(ARM_TIMEOUT_MS) { app.session.state.value == State.Armed }

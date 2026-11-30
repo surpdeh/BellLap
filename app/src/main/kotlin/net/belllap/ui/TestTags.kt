@@ -30,6 +30,7 @@ object TestTags {
     const val LINE_OVERLAY = "line_overlay"
     const val VOLUME_SLIDER = "volume_slider"
     const val STANDBY_BUTTON = "standby_button"
+    const val STANDBY_HINT = "standby_hint"
     const val STANDBY_SCREEN = "standby_screen"
     const val BELL_NOW_BUTTON = "bell_now_button"
     const val RECORD_NOW_BUTTON = "record_now_button"
