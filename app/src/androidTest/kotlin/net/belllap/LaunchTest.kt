@@ -1,7 +1,6 @@
 package net.belllap
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.rule.GrantPermissionRule
@@ -21,7 +20,6 @@ class LaunchTest {
     @Test
     fun launchesToSetupScreen() {
         composeRule.onNodeWithTag(TestTags.SETUP_SCREEN).assertIsDisplayed()
-        composeRule.onNodeWithTag(TestTags.STATUS_MODE).assertTextEquals("SETUP")
         composeRule.waitForIdle()
         TestEvidence.awaitPreviewContent { timeoutMs, condition -> composeRule.waitUntil(timeoutMs, condition) }
         // Hold the screen briefly so the screen recording captures it.

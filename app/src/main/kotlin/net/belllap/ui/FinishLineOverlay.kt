@@ -40,8 +40,9 @@ internal fun fitRect(boxW: Float, boxH: Float, aspect: Float): Pair<Offset, Size
 }
 
 /**
- * Draws the stored [line] (sensor coordinates) over the preview and, while [editing], lets the user drag a
- * new line or drag either endpoint handle. Edits are committed through [onLineChange] when the drag ends.
+ * Draws [line] (sensor coordinates) over the preview and, while [editing], lets the user drag a new line or
+ * drag either endpoint handle. The caller owns [line]: while editing it is the draft, and each finished drag
+ * reports the new draft through [onLineChange]. Nothing here saves a line.
  */
 @Composable
 fun FinishLineOverlay(

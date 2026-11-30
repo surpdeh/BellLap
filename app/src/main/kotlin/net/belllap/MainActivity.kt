@@ -62,6 +62,7 @@ import net.belllap.session.volumeKey
 import net.belllap.settings.SettingsRepository
 import net.belllap.ui.BugReportHost
 import net.belllap.ui.CameraPreview
+import net.belllap.ui.DetectOutcome
 import net.belllap.ui.OEM_TIPS_URL
 import net.belllap.ui.OnboardingScreen
 import net.belllap.ui.OnboardingStatus
@@ -209,7 +210,6 @@ class MainActivity : ComponentActivity() {
                 var onboarded by rememberSaveable { mutableStateOf(false) }
                 var capabilities by remember { mutableStateOf<CameraCapabilities?>(null) }
                 var mapping by remember { mutableStateOf(PreviewMapping()) }
-                var detectMessage by remember { mutableStateOf<String?>(null) }
                 var settingsOpen by rememberSaveable { mutableStateOf(false) }
                 var reportOpen by rememberSaveable { mutableStateOf(false) }
                 var reviewOpen by rememberSaveable { mutableStateOf(false) }
@@ -265,8 +265,7 @@ class MainActivity : ComponentActivity() {
                                 SessionForegroundService.startIdle(this@MainActivity)
                                 session.runSelfTest()
                             },
-                            detectMessage = detectMessage,
-                            onDetectLine = { scope.launch { detectMessage = detectAndStoreLine(repo) } },
+                            onDetectLine = ::detectLine,
                             onOpenSystemSettings = ::openAppSettings,
                             onReportProblem = { reportOpen = true },
                             onReview = { reviewOpen = true },
@@ -353,12 +352,11 @@ class MainActivity : ComponentActivity() {
         startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri))
     }
 
-    /** Grabs a frame, runs the F12 detector and stores a found line; returns the message to show. */
-    private suspend fun detectAndStoreLine(repo: SettingsRepository): String {
+    /** Grabs a frame and runs the F12 detector. Nothing is stored: the caller puts the line in its draft. */
+    private suspend fun detectLine(): DetectOutcome {
         val frame = PreviewSession.grabFrame()
         val found = frame?.let { withContext(Dispatchers.Default) { WhiteLineDetector.detect(it) } }
-        found?.let { s -> repo.update { it.copy(finishLine = s.line) } }
-        return detectMessageFor(frame != null, found)
+        return DetectOutcome(found?.line, detectMessageFor(frame != null, found))
     }
 
     private companion object {

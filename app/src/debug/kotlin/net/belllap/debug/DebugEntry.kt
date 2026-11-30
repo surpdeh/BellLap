@@ -50,9 +50,10 @@ fun DebugEntry(modifier: Modifier = Modifier) {
             deviceOpen -> DeviceScreen(onClose = { deviceOpen = false })
             else -> Column(
                 Modifier
-                    .align(Alignment.BottomEnd)
+                    // Top-left under Report a problem: the Setup rail owns the bottom edge (portrait) and right edge (landscape).
+                    .align(Alignment.TopStart)
                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(16.dp),
+                    .padding(start = 8.dp, top = 56.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 OutlinedButton({ deviceOpen = true }, Modifier.testTag(DeviceTags.OPEN)) { Text("Device (debug)") }

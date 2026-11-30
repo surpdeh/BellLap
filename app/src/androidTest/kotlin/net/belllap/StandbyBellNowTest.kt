@@ -23,14 +23,16 @@ class StandbyBellNowTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     /** The session is process-wide, so leave it in SETUP for the next test even if this one fails. */
+    private val app get() = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as BellLapApp
+
     @After
     fun backToSetup() {
-        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as BellLapApp
         if (app.session.state.value != State.Setup) app.session.stop()
     }
 
     @Test
     fun bellNowArmsFromStandby() {
+        composeRule.seedFinishLine()
         composeRule.onNodeWithTag(TestTags.STANDBY_BUTTON).performClick()
         composeRule.onNodeWithTag(TestTags.STANDBY_SCREEN).assertIsDisplayed()
         composeRule.onNodeWithTag(TestTags.STATUS_MODE).assertTextEquals("STANDBY")
@@ -47,7 +49,11 @@ class StandbyBellNowTest {
         TestEvidence.screenshot("03-arming")
 
         composeRule.onNodeWithTag(TestTags.STOP_BUTTON).performClick()
-        composeRule.onNodeWithTag(TestTags.STATUS_MODE).assertTextEquals("SETUP")
+        // The camera may finish arming during the hold; Stop in ARMED asks for confirmation first.
+        if (app.session.state.value == State.Armed) {
+            composeRule.onNodeWithTag(TestTags.STOP_CONFIRM_BUTTON).performClick()
+        }
+        composeRule.onNodeWithTag(TestTags.SETUP_SCREEN).assertIsDisplayed()
     }
 
     private companion object {

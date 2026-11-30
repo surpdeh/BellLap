@@ -1,5 +1,6 @@
 package net.belllap.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,8 +11,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -20,9 +23,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import net.belllap.bugreport.Caps
@@ -261,15 +266,15 @@ fun BugReportStatusScreen(
     }
 }
 
-/** The SetupScreen entry to the bug report; absent while no host is wired. */
+/** The SetupScreen entry to the bug report: quiet, over the camera image; absent while no host is wired. */
 @Composable
-internal fun ReviewButton(onClick: (() -> Unit)?) {
+internal fun ReportProblemButton(onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
     if (onClick == null) return
-    Button(onClick = onClick, modifier = Modifier.testTag(TestTags.REVIEW_BUTTON)) { Text("Review") }
-}
-
-@Composable
-internal fun ReportProblemButton(onClick: (() -> Unit)?) {
-    if (onClick == null) return
-    Button(onClick = onClick, modifier = Modifier.testTag(TestTags.REPORT_BUTTON)) { Text("Report a problem") }
+    TextButton(
+        onClick = onClick,
+        colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
+        modifier = modifier
+            .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
+            .testTag(TestTags.REPORT_BUTTON),
+    ) { Text("Report a problem", style = MaterialTheme.typography.labelMedium) }
 }

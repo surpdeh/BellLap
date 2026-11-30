@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
 import net.belllap.core.model.BellSensitivity
@@ -39,6 +40,62 @@ class StandbyScreenTest {
         composeRule.onNodeWithTag(TestTags.STOP_BUTTON).performClick()
         assertEquals(1, bellNow)
         assertEquals(1, stop)
+    }
+
+    @Test
+    fun stopInArmedNeedsConfirmationAndDismissKeepsTheSession() {
+        var stop = 0
+        composeRule.setContent { StandbyScreen(State.Armed, listening, {}, { stop++ }) }
+        composeRule.onNodeWithTag(TestTags.STOP_BUTTON).performClick()
+        composeRule.onNodeWithTag(TestTags.STOP_DIALOG).assertIsDisplayed()
+        assertEquals(0, stop)
+        composeRule.onNodeWithTag(TestTags.STOP_DISMISS_BUTTON).performClick()
+        composeRule.onNodeWithTag(TestTags.STOP_DIALOG).assertDoesNotExist()
+        assertEquals(0, stop)
+        composeRule.onNodeWithTag(TestTags.STOP_BUTTON).performClick()
+        composeRule.onNodeWithTag(TestTags.STOP_CONFIRM_BUTTON).performClick()
+        assertEquals(1, stop)
+    }
+
+    @Test
+    fun acquisitionStopDialogSaysItEndsTheRecording() {
+        composeRule.setContent { StandbyScreen(State.Acquisition(flagVisible = false), listening, {}, {}) }
+        composeRule.onNodeWithTag(TestTags.STOP_BUTTON).performClick()
+        composeRule.onNodeWithTag(TestTags.STOP_CONFIRM_BUTTON).assertTextContains("Stop recording")
+        assertEquals("Stop the session?", stopDialogCopy(State.Armed).title)
+        assertEquals("Stop recording?", stopDialogCopy(State.Acquisition(flagVisible = false)).title)
+    }
+
+    @Test
+    fun stopInAcquisitionNeedsConfirmation() {
+        var stop = 0
+        composeRule.setContent { StandbyScreen(State.Acquisition(flagVisible = false), listening, {}, { stop++ }) }
+        composeRule.onNodeWithTag(TestTags.STOP_BUTTON).performClick()
+        assertEquals(0, stop)
+        composeRule.onNodeWithTag(TestTags.STOP_CONFIRM_BUTTON).performClick()
+        assertEquals(1, stop)
+    }
+
+    @Test
+    fun stopInStandbyAndArmingActsAtOnce() {
+        var stop = 0
+        var state by mutableStateOf<State>(State.Standby)
+        composeRule.setContent { StandbyScreen(state, listening, {}, { stop++ }) }
+        composeRule.onNodeWithTag(TestTags.STOP_BUTTON).performClick()
+        composeRule.onNodeWithTag(TestTags.STOP_DIALOG).assertDoesNotExist()
+        assertEquals(1, stop)
+        state = State.Arming
+        composeRule.onNodeWithTag(TestTags.STOP_BUTTON).performClick()
+        assertEquals(2, stop)
+    }
+
+    @Test
+    fun modeChipTextHasAtLeast4Point5ToOneContrast() {
+        listOf("STANDBY", "ARMING", "ARMED", "ACQUISITION").forEach { mode ->
+            val c = modeChipColors(mode)
+            val ratio = contrastRatio(c.container, c.content)
+            assert(ratio >= 4.5) { "$mode contrast $ratio" }
+        }
     }
 
     @Test
@@ -91,6 +148,29 @@ class StandbyScreenTest {
     fun armingScreenshot() {
         composeRule.setContent { StandbyScreen(State.Arming, listening, {}, {}) }
         composeRule.onNodeWithTag(TestTags.STANDBY_SCREEN).captureRoboImage("src/test/screenshots/standby_arming.png")
+    }
+
+    @Test
+    fun acquisitionStopConfirmScreenshot() {
+        composeRule.setContent { StandbyScreen(State.Acquisition(flagVisible = false), listening, {}, {}) }
+        composeRule.onNodeWithTag(TestTags.STOP_BUTTON).performClick()
+        composeRule.onNodeWithTag(TestTags.STOP_DIALOG).assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/standby_stop_confirm_acquisition.png")
+    }
+
+    @Test
+    fun acquisitionScreenshot() {
+        composeRule.setContent { StandbyScreen(State.Acquisition(flagVisible = false), listening, {}, {}) }
+        composeRule.onNodeWithTag(TestTags.STANDBY_SCREEN)
+            .captureRoboImage("src/test/screenshots/standby_acquisition.png")
+    }
+
+    @Test
+    fun stopConfirmationScreenshot() {
+        composeRule.setContent { StandbyScreen(State.Armed, listening, {}, {}) }
+        composeRule.onNodeWithTag(TestTags.STOP_BUTTON).performClick()
+        composeRule.onNodeWithTag(TestTags.STOP_DIALOG).assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/standby_stop_confirm.png")
     }
 
     @Test

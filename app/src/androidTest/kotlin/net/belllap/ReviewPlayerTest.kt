@@ -184,6 +184,7 @@ class ReviewPlayerTest {
         Thread.sleep(SETTLE_MS)
 
         val full = "Fixture_Finish_1_finisher1_frame${firstMarkFrame + 1}.png"
+        composeRule.onNodeWithTag(ReviewTags.SHARE_MENU).performClick()
         composeRule.onNodeWithTag(ReviewTags.SHARE_FRAME).performClick()
         val whole = receive(sent, full, "33-shared-frame-full")
         assertEquals(VIDEO_WIDTH, whole.width)
@@ -198,6 +199,7 @@ class ReviewPlayerTest {
             )
         }
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag(ReviewTags.SHARE_MENU).performClick()
         composeRule.onNodeWithTag(ReviewTags.SHARE_CROP).performClick()
         val crop = receive(sent, full.removeSuffix(".png") + "_crop.png", "34-shared-frame-crop")
         assertTrue(
