@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -35,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -256,86 +260,97 @@ fun SettingsOverlay(
             modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Label("Camera")
-            Chips(
-                options = CameraFacing.entries,
-                selected = settings.facing,
-                label = { if (it == CameraFacing.BACK) "Back" else "Front" },
-                enabled = { facings == null || it in facings },
-            ) { onChange(settings.copy(facing = it)) }
-            Label("Resolution")
-            Chips(
-                options = Resolution.entries,
-                selected = settings.resolution,
-                label = { "${it.height}p" },
-                enabled = { resolutions == null || it in resolutions },
-            ) { onChange(settings.copy(resolution = it)) }
-            Label("Frame rate")
-            Chips(Fps.entries, settings.fps, { "${it.value} fps" }, { fpsOptions == null || it in fpsOptions }) {
-                onChange(settings.copy(fps = it))
+            SettingsSection("Camera", first = true) {
+                Label("Facing")
+                Chips(
+                    options = CameraFacing.entries,
+                    selected = settings.facing,
+                    label = { if (it == CameraFacing.BACK) "Back" else "Front" },
+                    enabled = { facings == null || it in facings },
+                ) { onChange(settings.copy(facing = it)) }
+                Label("Resolution")
+                Chips(
+                    options = Resolution.entries,
+                    selected = settings.resolution,
+                    label = { "${it.height}p" },
+                    enabled = { resolutions == null || it in resolutions },
+                ) { onChange(settings.copy(resolution = it)) }
+                Label("Frame rate")
+                Chips(Fps.entries, settings.fps, { "${it.value} fps" }, { fpsOptions == null || it in fpsOptions }) {
+                    onChange(settings.copy(fps = it))
+                }
             }
-            Label("Automation")
-            ToggleRow("Bell detection", settings.bellAutomation, TestTags.TOGGLE_BELL) {
-                onChange(settings.copy(bellAutomation = it))
-            }
-            Label("Bell sensitivity")
-            Chips(
-                options = BellSensitivity.entries,
-                selected = settings.bellSensitivity,
-                label = ::sensitivityLabel,
-                enabled = { settings.bellAutomation },
-            ) { onChange(settings.copy(bellSensitivity = it)) }
-            ToggleRow("Flag detection", settings.flagAutomation, TestTags.TOGGLE_FLAG) {
-                onChange(settings.copy(flagAutomation = it))
-            }
-            ToggleRow("Armed beeps", settings.armedBeeps, TestTags.TOGGLE_ARMED_BEEPS) {
-                onChange(settings.copy(armedBeeps = it))
-            }
-            ToggleRow("Crossing beeps", settings.crossingBeeps, TestTags.TOGGLE_BEEPS) {
-                onChange(settings.copy(crossingBeeps = it))
-            }
-            Label("Volume keys (while running)")
-            Chips(VolumeKeyAction.entries, settings.volumeUpAction, { "Up: ${volumeActionLabel(it)}" }, { true }) {
-                onChange(settings.copy(volumeUpAction = it))
-            }
-            Chips(VolumeKeyAction.entries, settings.volumeDownAction, { "Down: ${volumeActionLabel(it)}" }, { true }) {
-                onChange(settings.copy(volumeDownAction = it))
-            }
-            ToggleRow("Stand-down chime", settings.standDownChime, TestTags.TOGGLE_STAND_DOWN_CHIME) {
-                onChange(settings.copy(standDownChime = it))
-            }
-            Label("Flag timeout: ${settings.flagTimeoutSeconds} s")
-            Slider(
-                value = settings.flagTimeoutSeconds.toFloat(),
-                onValueChange = { onChange(settings.copy(flagTimeoutSeconds = it.toInt())) },
-                valueRange = timeoutRange.first.toFloat()..timeoutRange.last.toFloat(),
-                modifier = Modifier.testTag(TestTags.FLAG_TIMEOUT_SLIDER),
-            )
-            Label("Locked-screen standby (advanced)")
-            ToggleRow(
-                "Allow screen lock",
-                settings.allowScreenLock && screenLockAvailable,
-                TestTags.TOGGLE_SCREEN_LOCK,
-                enabled = screenLockAvailable,
-            ) { onChange(settings.copy(allowScreenLock = it)) }
-            Text(selfTestMessage(selfTest, screenLockAvailable), color = Color.Black, fontSize = 12.sp)
-            Button(
-                onClick = onRunSelfTest,
-                enabled = selfTest !is SelfTestStatus.Countdown && selfTest != SelfTestStatus.Running,
-                modifier = Modifier.testTag(TestTags.SELF_TEST_BUTTON),
-            ) { Text("Run self-test") }
-            val volume = settings.alertVolumePercent
-            ToggleRow("Custom alert volume (default: maximum)", volume != null, TestTags.TOGGLE_VOLUME) {
-                onChange(settings.copy(alertVolumePercent = if (it) DEFAULT_OVERRIDE_VOLUME else null))
-            }
-            if (volume != null) {
-                Label("Alert volume: $volume%")
+            SettingsSection("Detection") {
+                ToggleRow("Bell detection", settings.bellAutomation, TestTags.TOGGLE_BELL) {
+                    onChange(settings.copy(bellAutomation = it))
+                }
+                Label("Bell sensitivity")
+                Chips(
+                    options = BellSensitivity.entries,
+                    selected = settings.bellSensitivity,
+                    label = ::sensitivityLabel,
+                    enabled = { settings.bellAutomation },
+                ) { onChange(settings.copy(bellSensitivity = it)) }
+                ToggleRow("Flag detection", settings.flagAutomation, TestTags.TOGGLE_FLAG) {
+                    onChange(settings.copy(flagAutomation = it))
+                }
+                Label("Flag timeout: ${settings.flagTimeoutSeconds} s")
                 Slider(
-                    value = volume.toFloat(),
-                    onValueChange = { onChange(settings.copy(alertVolumePercent = it.toInt())) },
-                    valueRange = 0f..100f,
-                    modifier = Modifier.testTag(TestTags.VOLUME_SLIDER),
+                    value = settings.flagTimeoutSeconds.toFloat(),
+                    onValueChange = { onChange(settings.copy(flagTimeoutSeconds = it.toInt())) },
+                    valueRange = timeoutRange.first.toFloat()..timeoutRange.last.toFloat(),
+                    modifier = Modifier.testTag(TestTags.FLAG_TIMEOUT_SLIDER),
                 )
+            }
+            SettingsSection("Alerts") {
+                ToggleRow("Armed beeps", settings.armedBeeps, TestTags.TOGGLE_ARMED_BEEPS) {
+                    onChange(settings.copy(armedBeeps = it))
+                }
+                ToggleRow("Crossing beeps", settings.crossingBeeps, TestTags.TOGGLE_BEEPS) {
+                    onChange(settings.copy(crossingBeeps = it))
+                }
+                ToggleRow("Stand-down chime", settings.standDownChime, TestTags.TOGGLE_STAND_DOWN_CHIME) {
+                    onChange(settings.copy(standDownChime = it))
+                }
+                val volume = settings.alertVolumePercent
+                ToggleRow("Custom alert volume (default: maximum)", volume != null, TestTags.TOGGLE_VOLUME) {
+                    onChange(settings.copy(alertVolumePercent = if (it) DEFAULT_OVERRIDE_VOLUME else null))
+                }
+                if (volume != null) {
+                    Label("Alert volume: $volume%")
+                    Slider(
+                        value = volume.toFloat(),
+                        onValueChange = { onChange(settings.copy(alertVolumePercent = it.toInt())) },
+                        valueRange = 0f..100f,
+                        modifier = Modifier.testTag(TestTags.VOLUME_SLIDER),
+                    )
+                }
+            }
+            SettingsSection("Volume keys") {
+                Label("While running")
+                Chips(VolumeKeyAction.entries, settings.volumeUpAction, { "Up: ${volumeActionLabel(it)}" }, { true }) {
+                    onChange(settings.copy(volumeUpAction = it))
+                }
+                Chips(
+                    VolumeKeyAction.entries,
+                    settings.volumeDownAction,
+                    { "Down: ${volumeActionLabel(it)}" },
+                    { true },
+                ) { onChange(settings.copy(volumeDownAction = it)) }
+            }
+            SettingsSection("Advanced") {
+                ToggleRow(
+                    "Allow screen lock",
+                    settings.allowScreenLock && screenLockAvailable,
+                    TestTags.TOGGLE_SCREEN_LOCK,
+                    enabled = screenLockAvailable,
+                ) { onChange(settings.copy(allowScreenLock = it)) }
+                Text(selfTestMessage(selfTest, screenLockAvailable), color = Color.Black, fontSize = 12.sp)
+                Button(
+                    onClick = onRunSelfTest,
+                    enabled = selfTest !is SelfTestStatus.Countdown && selfTest != SelfTestStatus.Running,
+                    modifier = Modifier.testTag(TestTags.SELF_TEST_BUTTON),
+                ) { Text("Run self-test") }
             }
         }
     }
@@ -371,10 +386,27 @@ fun sensitivityLabel(s: BellSensitivity): String = when (s) {
     BellSensitivity.HIGH -> "High"
 }
 
+/** A headed group of settings. The heading is stronger than a [Label]: primary colour, bold, with a rule above. */
+@Composable
+private fun SettingsSection(title: String, first: Boolean = false, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!first) HorizontalDivider(modifier = Modifier.padding(top = 8.dp), color = Color.Black.copy(alpha = 0.2f))
+        Text(
+            text = title,
+            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.testTag(TestTags.SETTINGS_SECTION_PREFIX + title),
+        )
+        content()
+    }
+}
+
 @Composable
 private fun Label(text: String) =
     Text(text, color = Color.Black, style = MaterialTheme.typography.labelLarge)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun <T> Chips(
     options: List<T>,
@@ -383,7 +415,7 @@ private fun <T> Chips(
     enabled: (T) -> Boolean,
     onSelect: (T) -> Unit,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { option ->
             FilterChip(
                 selected = option == selected,

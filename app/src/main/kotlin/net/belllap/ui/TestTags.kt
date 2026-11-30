@@ -8,6 +8,7 @@ object TestTags {
     const val CAMERA_ERROR = "camera_error"
     const val SETTINGS_BUTTON = "settings_button"
     const val SETTINGS_OVERLAY = "settings_overlay"
+    const val SETTINGS_SECTION_PREFIX = "settings_section_"
     const val PERMISSION_RATIONALE = "permission_rationale"
     const val GRANT_BUTTON = "grant_button"
     const val OPEN_SETTINGS_BUTTON = "open_settings_button"

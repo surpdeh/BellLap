@@ -9,6 +9,7 @@ import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -216,11 +217,37 @@ class SetupScreenTest {
     }
 
     @Test
+    fun settingsAreGroupedUnderFiveHeadingsInOrder() {
+        composeRule.setContent { Screen(settingsOpen = true, settings = CaptureSettings(alertVolumePercent = 70)) }
+        val groups = listOf(
+            "Camera" to listOf("chip_Back", "chip_1080p", "chip_30 fps"),
+            "Detection" to listOf(TestTags.TOGGLE_BELL, "chip_Low", TestTags.TOGGLE_FLAG, TestTags.FLAG_TIMEOUT_SLIDER),
+            "Alerts" to listOf(
+                TestTags.TOGGLE_ARMED_BEEPS, TestTags.TOGGLE_BEEPS, TestTags.TOGGLE_STAND_DOWN_CHIME,
+                TestTags.TOGGLE_VOLUME, TestTags.VOLUME_SLIDER,
+            ),
+            "Volume keys" to listOf("chip_Up: Off", "chip_Down: Off"),
+            "Advanced" to listOf(TestTags.TOGGLE_SCREEN_LOCK, TestTags.SELF_TEST_BUTTON),
+        )
+        // The whole column is composed, scrolled out of view or not, so layout positions compare directly.
+        fun top(tag: String) =
+            composeRule.onNodeWithTag(tag).fetchSemanticsNode().layoutInfo.coordinates.positionInRoot().y
+        var previousLast = Float.NEGATIVE_INFINITY
+        for ((title, tags) in groups) {
+            val heading = TestTags.SETTINGS_SECTION_PREFIX + title
+            composeRule.onNodeWithTag(heading).assertTextEquals(title)
+            assertTrue("$title follows the previous group", top(heading) > previousLast)
+            tags.forEach { assertTrue("$it sits under $title", top(it) > top(heading)) }
+            previousLast = tags.maxOf(::top)
+        }
+    }
+
+    @Test
     fun togglingAutomationEmitsUpdatedSettings() {
         var latest: CaptureSettings? = null
         composeRule.setContent { Screen(settingsOpen = true, onChange = { latest = it }) }
 
-        composeRule.onNodeWithTag(TestTags.TOGGLE_BELL).performClick()
+        composeRule.onNodeWithTag(TestTags.TOGGLE_BELL).performScrollTo().performClick()
         assertEquals(CaptureSettings(bellAutomation = false), latest)
         composeRule.onNodeWithTag(TestTags.TOGGLE_VOLUME).performScrollTo().performClick()
         assertEquals(80, latest?.alertVolumePercent)
