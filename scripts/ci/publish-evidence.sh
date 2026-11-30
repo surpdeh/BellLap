@@ -27,7 +27,17 @@ done
 IMAGES=$(cd "$WORK/ev/$DEST" && ls 2>/dev/null | grep -E '\.(png|gif)$' || true)
 JSONS=$(cd "$WORK/ev/$DEST" && ls 2>/dev/null | grep -E '\.json$' || true)
 if [ -n "$IMAGES$JSONS" ]; then
-  git -C "$WORK/ev" add -A && git -C "$WORK/ev" commit -qm "evidence for PR #${PR} @ ${SHA:0:8}" && git -C "$WORK/ev" push -q origin ci-evidence
+  git -C "$WORK/ev" add -A && git -C "$WORK/ev" commit -qm "evidence for PR #${PR} @ ${SHA:0:8}"
+  # Runs for other PRs push to the same branch, so a rejected push is retried on top of their commits.
+  # Each PR writes only its own directory, so the rebase cannot conflict.
+  pushed=false
+  for attempt in 1 2 3 4 5; do
+    if git -C "$WORK/ev" push -q origin ci-evidence; then pushed=true; break; fi
+    echo "evidence push rejected (attempt $attempt), rebasing"
+    sleep $((attempt * 2))
+    git -C "$WORK/ev" fetch -q origin ci-evidence && git -C "$WORK/ev" rebase -q FETCH_HEAD
+  done
+  $pushed || { echo "could not push evidence after 5 attempts" >&2; exit 1; }
 fi
 
 RAW="https://github.com/${GITHUB_REPOSITORY}/blob/ci-evidence/${DEST}"

@@ -1,6 +1,7 @@
 package net.belllap.review
 
 import android.content.Context
+import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.foundation.layout.Box
@@ -144,6 +145,7 @@ private fun ReviewPlayerHost(
                 if (intent != null) FrameSharer.launch(context, intent)
             }
         },
+        onShareList = { text -> shareText(context, acquisition.sidecar.name, text) },
     ) {
         Box(Modifier.fillMaxSize()) { ContentFrame(player = player.exo, surfaceType = SURFACE_TYPE_TEXTURE_VIEW) }
     }
@@ -153,3 +155,13 @@ private fun ReviewPlayerHost(
 @OptIn(ExperimentalCoroutinesApi::class)
 @Composable
 private fun rememberStoreDispatcher(): CoroutineDispatcher = remember { Dispatchers.IO.limitedParallelism(1) }
+
+/** Opens the share sheet with [text] as plain text (F20). */
+private fun shareText(context: Context, subject: String, text: String) {
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, subject)
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+}

@@ -25,4 +25,13 @@ object ReviewTags {
     const val DELETE_MARK = "review_delete_mark"
     const val SHARE_FRAME = "review_share_frame"
     const val SHARE_CROP = "review_share_crop"
+    const val NOTE_BUTTON = "review_note_button"
+    const val NOTE_FIELD = "review_note_field"
+    const val NOTE_CONFIRM = "review_note_confirm"
+    const val FINISH_LIST_BUTTON = "review_finish_list_button"
+    const val FINISH_LIST = "review_finish_list"
+    const val FINISH_LIST_EMPTY = "review_finish_list_empty"
+    const val FINISH_LIST_BACK = "review_finish_list_back"
+    const val FINISH_LIST_SHARE = "review_finish_list_share"
+    const val PLACING_PREFIX = "review_placing_"
 }

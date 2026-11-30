@@ -22,7 +22,14 @@ enum class CrossingSource {
 data class SidecarDevice(val manufacturer: String, val model: String, val sdkInt: Int)
 
 @Serializable
-data class SidecarCrossing(val ptsUs: Long, val frameIndex: Int, val confidence: Float, val source: CrossingSource)
+data class SidecarCrossing(
+    val ptsUs: Long,
+    val frameIndex: Int,
+    val confidence: Float,
+    val source: CrossingSource,
+    /** Free-text note on who this finisher is (F20); blank when none. Absent in sidecars written before F20. */
+    val note: String = "",
+)
 
 /** An interval during which the chequered flag was visible, by frame PTS. */
 @Serializable

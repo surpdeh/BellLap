@@ -70,8 +70,8 @@ class ReviewScreensTest {
 
     private fun state() = ReviewState(sidecar(), 10_000_000L, { seeks += it }, { saved += it })
 
-    private fun setPlayer(state: ReviewState) = composeRule.setContent {
-        ReviewPlayerScreen(state, onClose = {}) {
+    private fun setPlayer(state: ReviewState, onShareList: (String) -> Unit = {}) = composeRule.setContent {
+        ReviewPlayerScreen(state, onClose = {}, onShareList = onShareList) {
             Box(Modifier.fillMaxSize().background(Color(0xFF2E5E4E)), contentAlignment = Alignment.Center) {
                 Text("video", color = Color.White)
             }
@@ -202,6 +202,51 @@ class ReviewScreensTest {
         composeRule.onNodeWithTag(
             ReviewTags.PLAYER_SCREEN,
         ).captureRoboImage("src/test/screenshots/review_player_edited.png")
+    }
+
+    @Test
+    fun finishListShowsPlacingsAndTappingOneJumpsToItsFrame() {
+        val state = state()
+        state.selectMark(0)
+        state.setNoteOfSelected("Red 12")
+        state.selectMark(2)
+        state.setNoteOfSelected("Blue 3")
+        state.selectMark(0)
+        var shared: String? = null
+        setPlayer(state, onShareList = { shared = it })
+        composeRule.onNodeWithTag(ReviewTags.FINISH_LIST_BUTTON).performClick()
+        composeRule.onNodeWithTag(ReviewTags.PLACING_PREFIX + 1).assertTextContains("Unknown", substring = true)
+        composeRule.onNodeWithTag(ReviewTags.PLACING_PREFIX + 2).assertTextContains("Blue 3", substring = true)
+        composeRule.onNodeWithTag(
+            ReviewTags.FINISH_LIST,
+        ).captureRoboImage("src/test/screenshots/review_finish_list.png")
+        composeRule.onNodeWithTag(ReviewTags.FINISH_LIST_SHARE).performClick()
+        assertEquals("A grade\n1. Red 12 (1.000 s)\n2. Unknown (3.000 s)\n3. Blue 3 (5.000 s)", shared)
+        composeRule.onNodeWithTag(ReviewTags.PLACING_PREFIX + 2).performClick()
+        assertEquals(150, state.frameIndex)
+        assertEquals(2, state.selected)
+        composeRule.onNodeWithTag(ReviewTags.PLAYER_SCREEN).assertIsDisplayed()
+    }
+
+    @Test
+    fun emptyFinishListSaysSoAndCannotBeShared() {
+        val state = ReviewState(sidecar().copy(crossings = emptyList()), 10_000_000L, { seeks += it }, { saved += it })
+        setPlayer(state)
+        composeRule.onNodeWithTag(ReviewTags.FINISH_LIST_BUTTON).performClick()
+        composeRule.onNodeWithTag(ReviewTags.FINISH_LIST_EMPTY).assertIsDisplayed()
+        composeRule.onNodeWithTag(ReviewTags.FINISH_LIST_SHARE).assertIsNotEnabled()
+        composeRule.onNodeWithTag(
+            ReviewTags.FINISH_LIST,
+        ).captureRoboImage("src/test/screenshots/review_finish_list_empty.png")
+    }
+
+    @Test
+    fun noteButtonNeedsASelectedMark() {
+        val state = ReviewState(sidecar().copy(crossings = emptyList()), 10_000_000L, { seeks += it }, { saved += it })
+        setPlayer(state)
+        composeRule.onNodeWithTag(ReviewTags.NOTE_BUTTON).assertIsNotEnabled()
+        composeRule.onNodeWithTag(ReviewTags.ADD_MARK).performClick()
+        composeRule.onNodeWithTag(ReviewTags.NOTE_BUTTON).assertIsEnabled()
     }
 
     @Test
