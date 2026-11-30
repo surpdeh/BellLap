@@ -176,4 +176,15 @@ class ReviewStateTest {
         s.scrubTo(1f)
         assertEquals(59, s.frameIndex)
     }
+
+    @Test
+    fun shareNameNamesTheFinisherOnAMarkAndOnlyTheFrameOtherwise() {
+        val s = state(60, 120)
+        assertEquals("n_finisher1_frame61.png", s.shareFileName(cropped = false))
+        s.nextFinisher()
+        assertEquals("n_finisher2_frame121_crop.png", s.shareFileName(cropped = true))
+        s.step(1)
+        assertEquals("n_frame122.png", s.shareFileName(cropped = false))
+        assertEquals(s.clock.positionUs(121), s.framePositionUs)
+    }
 }
