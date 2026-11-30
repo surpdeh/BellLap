@@ -47,7 +47,7 @@ class ReplayController(private val eventLog: EventLog) {
             val audio = withContext(Dispatchers.IO) { WavFileAudioSource(input.audio) }
             val video = VideoFileFrameSource(input.video, ReplayProfile.timed(MediaCodecVideoDecoder()))
             withContext(Dispatchers.Default) {
-                ReplaySession(audio, video, input.detectors, listener(), ReplayOptions.config).run(speed)
+                ReplaySession(audio, video, input.detectors, listener(), ReplayOptions.config, ReplayProfile.probe).run(speed)
             }
             val replayMs = SystemClock.elapsedRealtime() - prepared
             Log.i(TAG, "replayed ${input.name} (${speed.name.lowercase()}) in $replayMs ms (${ReplayProfile.summary()})")

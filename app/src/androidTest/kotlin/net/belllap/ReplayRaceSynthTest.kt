@@ -168,6 +168,8 @@ class ReplayRaceSynthTest {
         for ((stage, ns) in listOf(
             "bell" to ReplayProfile.bellNs, "flag" to ReplayProfile.flagNs,
             "crossing" to ReplayProfile.crossingNs, "decode" to ReplayProfile.decodeNs,
+            "sleep" to ReplayProfile.sleepNs, "wait_audio" to ReplayProfile.waitAudioNs,
+            "wait_video" to ReplayProfile.waitVideoNs, "listener" to ReplayProfile.listenerNs,
         )) {
             android.util.Log.i(TIMING_TAG, "$test stage_$stage ${ns.get() / 1_000_000L}ms")
         }
