@@ -43,13 +43,14 @@ class ReplayController(private val eventLog: EventLog) {
             val prepared = SystemClock.elapsedRealtime()
             Log.i(TAG, "prepared ${input.name} in ${prepared - started} ms")
             status = "Replaying ${input.name} (${speed.name.lowercase()})"
+            ReplayProfile.reset()
             val audio = withContext(Dispatchers.IO) { WavFileAudioSource(input.audio) }
-            val video = VideoFileFrameSource(input.video, MediaCodecVideoDecoder())
+            val video = VideoFileFrameSource(input.video, ReplayProfile.timed(MediaCodecVideoDecoder()))
             withContext(Dispatchers.Default) {
-                ReplaySession(audio, video, input.detectors, listener()).run(speed)
+                ReplaySession(audio, video, input.detectors, listener(), ReplayOptions.config, ReplayProfile.probe).run(speed)
             }
             val replayMs = SystemClock.elapsedRealtime() - prepared
-            Log.i(TAG, "replayed ${input.name} (${speed.name.lowercase()}) in $replayMs ms")
+            Log.i(TAG, "replayed ${input.name} (${speed.name.lowercase()}) in $replayMs ms (${ReplayProfile.summary()})")
             status = "Done: ${input.name}"
         } catch (
             @Suppress("TooGenericExceptionCaught") e: Exception,

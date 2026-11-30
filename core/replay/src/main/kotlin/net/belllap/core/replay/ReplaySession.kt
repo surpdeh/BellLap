@@ -46,12 +46,14 @@ class ReplaySession(
     private val detectors: Detectors,
     private val listener: ReplayListener,
     private val config: SessionConfig = SessionConfig(),
+    private val probe: ReplayProbe = ReplayProbe.NONE,
 ) {
     private val machine = SessionMachine(config)
     private var flagVisible = false
 
     suspend fun run(speed: ReplaySpeed = ReplaySpeed.FAST) {
         var lastPts = 0L
+        val paceStartNs = System.nanoTime()
         step(Event.StandbyRequested, 0)
         coroutineScope {
             val chunks = channelOf(audio.chunks())
@@ -63,15 +65,20 @@ class ReplaySession(
                 val f = frame
                 val takeChunk = f == null || (c != null && c.ptsNs <= f.ptsNs)
                 val pts = if (c != null && takeChunk) c.ptsNs else checkNotNull(f).ptsNs
-                if (speed == ReplaySpeed.REAL_TIME && pts > lastPts) delay((pts - lastPts) / NS_PER_MS)
+                if (speed == ReplaySpeed.REAL_TIME) {
+                    // Pace against the start of the run, not the previous step: a late wake-up or a slow detector
+                    // is caught up on the next step instead of adding to every later step.
+                    val waitMs = (pts - (System.nanoTime() - paceStartNs)) / NS_PER_MS
+                    if (waitMs > 0) timed(ReplayProbe.SLEEP) { delay(waitMs) }
+                }
                 lastPts = maxOf(lastPts, pts)
                 fireTimeouts(pts)
                 if (c != null && takeChunk) {
                     if (detectors.bell.accept(c)) step(Event.BellDetected, pts)
-                    chunk = chunks.next()
+                    chunk = timed(ReplayProbe.WAIT_AUDIO) { chunks.next() }
                 } else {
                     onFrame(checkNotNull(f))
-                    frame = frames.next()
+                    frame = timed(ReplayProbe.WAIT_VIDEO) { frames.next() }
                 }
             }
         }
@@ -106,8 +113,20 @@ class ReplaySession(
     }
 
     private fun report(before: State, effects: List<Effect>, trigger: String, ptsNs: Long) {
-        if (machine.state != before) listener.onTransition(before, machine.state, trigger, ptsNs)
-        effects.forEach { listener.onEffect(it, ptsNs) }
+        timed(ReplayProbe.LISTENER) {
+            if (machine.state != before) listener.onTransition(before, machine.state, trigger, ptsNs)
+            effects.forEach { listener.onEffect(it, ptsNs) }
+        }
+    }
+
+    /** Wall-clock measurement for [probe] only; the replay's time base stays the PTS. */
+    private inline fun <T> timed(stage: String, block: () -> T): T {
+        val start = System.nanoTime()
+        try {
+            return block()
+        } finally {
+            probe.record(stage, System.nanoTime() - start)
+        }
     }
 
     private fun <T : Any> CoroutineScope.channelOf(flow: Flow<T>): ReceiveChannel<T> {

@@ -11,17 +11,26 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import net.belllap.core.log.EventLog
 import net.belllap.core.log.StateTransition
+import net.belllap.core.statemachine.SessionConfig
 import net.belllap.debug.ReplayController
+import net.belllap.debug.ReplayOptions
+import net.belllap.debug.ReplayProfile
 import net.belllap.debug.ReplayTags
 import net.belllap.testing.fixtures.Fixtures
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
 
-/** F24: replays race_synth (real MP4 decode, WAV source, state machine) from the debug menu and checks the log. */
+/**
+ * F24: replays race_synth (real MP4 decode, WAV source, state machine) from the debug menu and checks the log.
+ * One replay serves both the screenshots and the event-sequence assertion: a second fast-speed replay asserting the
+ * same sequence took about 100 s of CI time (the replay is compute-bound on the emulator) and added no coverage the
+ * JVM `ReplaySessionTest` lacks.
+ */
 class ReplayRaceSynthTest {
     @get:Rule(order = 0)
     val permissions: GrantPermissionRule =
@@ -46,18 +55,20 @@ class ReplayRaceSynthTest {
         android.util.Log.i("BellLapReplay", "host-encoded media placed: ${names.toList()}")
     }
 
-    @Test
-    fun replaysRaceSynthAndLogsTheEventSequence() {
-        composeRule.onNodeWithTag(ReplayTags.OPEN).performClick()
-        composeRule.onNodeWithTag(ReplayTags.RUN_RACE_SYNTH).performClick()
+    /**
+     * A 3 s arm delay instead of 10 s, long enough for the ARMING screenshot. The replay still goes ARMING to ARMED
+     * on the delay, and the 10 s value is covered on the JVM by
+     * ReplaySessionTest.armDelayAndFlagTimeoutAreMeasuredInPts. The sequence is unchanged: the flag appears long
+     * after the delay has elapsed.
+     */
+    @Before
+    fun shortenArmDelay() {
+        ReplayOptions.config = SessionConfig(armDelayMs = ARM_DELAY_MS)
+    }
 
-        awaitReplayFinished("replaysRaceSynth")
-        composeRule.onNodeWithTag(ReplayTags.STATE).assertTextEquals("SETUP")
-        composeRule.waitForIdle()
-        Thread.sleep(HOLD_MS)
-        TestEvidence.screenshot("02-replay-race-synth-done")
-
-        assertEquals("replay events in events.jsonl", expectedSequence(), replayedTransitions())
+    @After
+    fun restoreArmDelay() {
+        ReplayOptions.config = SessionConfig()
     }
 
     /**
@@ -66,9 +77,11 @@ class ReplayRaceSynthTest {
      */
     @Test
     fun journeyAtRealTimeShowsEveryMode() {
+        val testStart = SystemClock.elapsedRealtime()
         TestEvidence.awaitPreviewContent { timeoutMs, condition -> composeRule.waitUntil(timeoutMs, condition) }
         Thread.sleep(HOLD_MS) // let the preview settle, as LaunchTest does
         TestEvidence.awaitPreviewContent { timeoutMs, condition -> composeRule.waitUntil(timeoutMs, condition) }
+        logTiming("journey", "setup_preview", testStart)
         TestEvidence.screenshot("10-journey-setup-with-debug-entry")
         composeRule.onNodeWithTag(ReplayTags.OPEN).performClick()
         composeRule.waitForIdle()
@@ -88,17 +101,25 @@ class ReplayRaceSynthTest {
             "ARMED" to "15-journey-armed",
             "ACQUISITION" to "16-journey-acquisition-flag",
         )) {
+            val waitStart = SystemClock.elapsedRealtime()
             composeRule.waitUntil(MODE_TIMEOUT_MS) { textOf(ReplayTags.STATE) == mode }
+            logTiming("journey", "wait_${mode.lowercase()}", waitStart)
+            val shotStart = SystemClock.elapsedRealtime()
             composeRule.waitForIdle()
+            logTiming("journey", "idle_${mode.lowercase()}", shotStart)
+            val takeStart = SystemClock.elapsedRealtime()
             TestEvidence.screenshot(shot)
+            logTiming("journey", "shot_${mode.lowercase()}", takeStart)
         }
         awaitReplayFinished("journey")
         logTiming("journey", "total", start)
+        logStageTimings("journey")
         composeRule.onNodeWithTag(ReplayTags.STATE).assertTextEquals("SETUP")
         composeRule.waitForIdle()
         Thread.sleep(HOLD_MS)
         TestEvidence.screenshot("17-journey-done-event-list")
         assertEquals("replay events in events.jsonl", expectedSequence(), replayedTransitions())
+        logTiming("journey", "test_total", testStart)
     }
 
     private fun expectedSequence(): List<String> {
@@ -143,6 +164,18 @@ class ReplayRaceSynthTest {
         android.util.Log.i(TIMING_TAG, "$test $phase ${SystemClock.elapsedRealtime() - sinceElapsedMs}ms")
     }
 
+    /** Logs the replay's wall-clock time per stage (decode and each detector) as `<test> stage_<name> <ms>ms`. */
+    private fun logStageTimings(test: String) {
+        for ((stage, ns) in listOf(
+            "bell" to ReplayProfile.bellNs, "flag" to ReplayProfile.flagNs,
+            "crossing" to ReplayProfile.crossingNs, "decode" to ReplayProfile.decodeNs,
+            "sleep" to ReplayProfile.sleepNs, "wait_audio" to ReplayProfile.waitAudioNs,
+            "wait_video" to ReplayProfile.waitVideoNs, "listener" to ReplayProfile.listenerNs,
+        )) {
+            android.util.Log.i(TIMING_TAG, "$test stage_$stage ${ns.get() / 1_000_000L}ms")
+        }
+    }
+
     private fun statusText(): String = textOf(ReplayTags.STATUS)
 
     private fun textOf(tag: String): String =
@@ -169,5 +202,6 @@ class ReplayRaceSynthTest {
         const val TIMEOUT_MS = 180_000L
         const val MODE_TIMEOUT_MS = 90_000L
         const val HOLD_MS = 2_000L
+        const val ARM_DELAY_MS = 3_000L
     }
 }

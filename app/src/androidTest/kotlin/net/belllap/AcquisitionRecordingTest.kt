@@ -1,11 +1,13 @@
 package net.belllap
 
+import android.os.SystemClock
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import net.belllap.core.model.Sidecar
+import net.belllap.core.statemachine.SessionConfig
 import net.belllap.core.statemachine.State
 import net.belllap.ui.TestTags
 import org.junit.After
@@ -33,23 +35,34 @@ class AcquisitionRecordingTest {
     fun backToSetup() {
         if (app.session.state.value != State.Setup) app.session.stop()
         if (app.session.state.value != State.Setup) app.session.stop()
+        if (app.session.state.value == State.Setup) app.session.overrideConfigForTest(SessionConfig())
     }
 
     @Test
     fun recordNowWritesAnMp4AndAValidSidecar() {
         val dir = File(app.filesDir, "acquisitions").also { it.deleteRecursively() }
+        // A 1 s arm delay instead of 10 s; the 10 s value is covered on the JVM by SessionMachineTest and ReplaySessionTest.
+        app.session.overrideConfigForTest(SessionConfig(armDelayMs = ARM_DELAY_MS))
+        var mark = SystemClock.elapsedRealtime()
         composeRule.seedFinishLine()
+        mark = logTiming("seed", mark)
         composeRule.onNodeWithTag(TestTags.STANDBY_BUTTON).performClick()
         composeRule.onNodeWithTag(TestTags.BELL_NOW_BUTTON).performClick()
+        mark = logTiming("standby_click", mark)
         composeRule.waitUntil(ARM_TIMEOUT_MS) { app.session.state.value == State.Armed }
+        mark = logTiming("arming", mark)
         composeRule.waitForIdle()
         Thread.sleep(CAMERA_WARMUP_MS)
+        mark = logTiming("warmup", mark)
         composeRule.onNodeWithTag(TestTags.RECORD_NOW_BUTTON).performClick()
         composeRule.waitUntil(ARM_TIMEOUT_MS) { app.session.state.value is State.Acquisition }
+        mark = logTiming("acquisition_start", mark)
         Thread.sleep(RECORD_MS)
+        mark = logTiming("recording", mark)
         composeRule.onNodeWithTag(TestTags.STOP_BUTTON).performClick()
         composeRule.onNodeWithTag(TestTags.STOP_CONFIRM_BUTTON).performClick()
         composeRule.waitUntil(ARM_TIMEOUT_MS) { app.session.state.value == State.Armed }
+        mark = logTiming("stop", mark)
 
         val sidecarFile = dir.listFiles { f -> f.name.startsWith("acq_") && f.extension == "json" }.orEmpty().single()
         val sidecar = Sidecar.decode(sidecarFile.readText())
@@ -57,12 +70,21 @@ class AcquisitionRecordingTest {
         assertTrue(sidecar.name, sidecar.name.endsWith(" Finish 1"))
         val mp4 = File(dir, sidecar.videoFile)
         composeRule.waitUntil(ARM_TIMEOUT_MS) { mp4.length() > 0 } // the recorder finalizes asynchronously
+        logTiming("finalize", mark)
         assertTrue("${mp4.name} is empty", mp4.length() > 0)
+    }
+
+    /** Logs `BellLapTiming: acquisition <phase> <ms>ms` for scripts/ci/test-timings.py; returns the new mark. */
+    private fun logTiming(phase: String, sinceElapsedMs: Long): Long {
+        val now = SystemClock.elapsedRealtime()
+        android.util.Log.i("BellLapTiming", "acquisition $phase ${now - sinceElapsedMs}ms")
+        return now
     }
 
     private companion object {
         const val ARM_TIMEOUT_MS = 20_000L
         const val CAMERA_WARMUP_MS = 1_500L
         const val RECORD_MS = 2_000L
+        const val ARM_DELAY_MS = 1_000L
     }
 }
