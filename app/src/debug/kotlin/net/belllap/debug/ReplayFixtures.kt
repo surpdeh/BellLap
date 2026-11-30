@@ -45,11 +45,11 @@ object ReplayFixtures {
         if (!wav.exists()) WavIo.write(wav, audio.sampleRate, audio.samples)
         if (!encoded) Mp4Encoder.encode(checkNotNull(fixture.frames), checkNotNull(labels.fps).toInt(), mp4)
         val slitScan = SlitScanCrossingDetector(SCENE_LINE)
-        val crossing = CrossingDetector { slitScan.accept(it).isNotEmpty() }
+        val crossing = CrossingDetector { ReplayProfile.time(ReplayProfile.crossingNs) { slitScan.accept(it).isNotEmpty() } }
         val textureFlag = ChequeredFlagDetector()
-        val flag = FlagDetector { textureFlag.accept(it).visible }
+        val flag = FlagDetector { ReplayProfile.time(ReplayProfile.flagNs) { textureFlag.accept(it).visible } }
         val cascade = BellCascade(audio.sampleRate, bellClassifier, BellDetectorConfig())
-        val bell = BellDetector { chunk -> cascade.accept(chunk).isNotEmpty() }
+        val bell = BellDetector { chunk -> ReplayProfile.time(ReplayProfile.bellNs) { cascade.accept(chunk).isNotEmpty() } }
         return ReplayInput(RACE_SYNTH, mp4, wav, Detectors(bell, flag, crossing))
     }
 }
