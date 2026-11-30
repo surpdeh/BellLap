@@ -48,7 +48,7 @@ class StandbyBellNowTest {
         TestEvidence.screenshot("03-arming")
 
         composeRule.onNodeWithTag(TestTags.STOP_BUTTON).performClick()
-        composeRule.onNodeWithTag(TestTags.STATUS_MODE).assertTextEquals("SETUP")
+        composeRule.onNodeWithTag(TestTags.SETUP_SCREEN).assertIsDisplayed()
     }
 
     private companion object {

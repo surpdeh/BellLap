@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.sp
 import net.belllap.core.statemachine.State
 import net.belllap.session.BellStatus
 
-private val BellAmber = Color(0xFFFFB300)
+internal val BellAmber = Color(0xFFFFB300)
 private val ChipRed = Color(0xFFB71C1C)
 private val ChipNeutral = Color(0xFFE0E0E0)
 private val NoticeRed = Color(0xFFFF8A80)

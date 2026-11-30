@@ -1,21 +1,13 @@
 package net.belllap.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -65,48 +57,31 @@ internal val LineEditSaver: Saver<LineEdit, Any> = listSaver(
     },
 )
 
-/** The only controls on screen while editing the line: the tip, Cancel, Auto, Clear and Set. */
+/** The tip at the top while editing: the default instruction, or the message of the last Auto detection. */
 @Composable
-internal fun BoxScope.LineEditControls(
-    edit: LineEdit.Editing,
-    onSet: () -> Unit,
-    onCancel: () -> Unit,
-    onClear: () -> Unit,
-    onAuto: () -> Unit,
-) {
+internal fun LineEditTip(edit: LineEdit.Editing, modifier: Modifier = Modifier) {
     Text(
         edit.tip ?: DEFAULT_TIP,
         color = Color.White,
         style = MaterialTheme.typography.labelLarge,
         textAlign = TextAlign.Center,
-        modifier = Modifier
-            .align(Alignment.TopCenter)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(top = 16.dp, start = 96.dp, end = 96.dp)
+        modifier = modifier
             .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
             .padding(horizontal = 8.dp, vertical = 4.dp)
             .testTag(TestTags.LINE_TIP),
     )
-    Column(
-        modifier = Modifier
-            .align(Alignment.TopStart)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(start = 16.dp, top = 64.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Button(onClick = onCancel, modifier = Modifier.testTag(TestTags.LINE_CANCEL_BUTTON)) { Text("Cancel") }
-        Button(onClick = onAuto, modifier = Modifier.testTag(TestTags.DETECT_BUTTON)) { Text("Auto") }
-        if (edit.draft != null) {
-            Button(onClick = onClear, modifier = Modifier.testTag(TestTags.LINE_CLEAR_BUTTON)) { Text("Clear") }
-        }
-    }
-    Button(
-        onClick = onSet,
-        enabled = edit.draft != null,
-        modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(24.dp)
-            .testTag(TestTags.LINE_SET_BUTTON),
-    ) { Text("Set") }
 }
+
+/** The rail while editing: Cancel, Auto, Set in the shutter position, and Clear while a draft exists. */
+internal fun lineEditSlots(
+    edit: LineEdit.Editing,
+    onSet: () -> Unit,
+    onCancel: () -> Unit,
+    onClear: () -> Unit,
+    onAuto: () -> Unit,
+): List<RailSlot> = listOfNotNull(
+    RailSlot("Cancel", TestTags.LINE_CANCEL_BUTTON, onCancel),
+    RailSlot("Auto", TestTags.DETECT_BUTTON, onAuto),
+    RailSlot("Set", TestTags.LINE_SET_BUTTON, onSet, enabled = edit.draft != null, style = RailStyle.Shutter),
+    if (edit.draft != null) RailSlot("Clear", TestTags.LINE_CLEAR_BUTTON, onClear) else null,
+)

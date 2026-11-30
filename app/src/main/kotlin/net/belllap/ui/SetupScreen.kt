@@ -5,9 +5,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -17,7 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -66,7 +67,6 @@ fun SetupScreen(
     onDetectLine: suspend () -> DetectOutcome = { DetectOutcome(null, detectMessageFor(false, null)) },
     onReportProblem: (() -> Unit)? = null,
     onReview: (() -> Unit)? = null,
-    mode: String = "SETUP",
     facings: Set<CameraFacing>? = null,
     /** Whether this device passed the locked-screen self-test (F33). */
     screenLockAvailable: Boolean = false,
@@ -75,12 +75,14 @@ fun SetupScreen(
     mapping: PreviewMapping = PreviewMapping(),
     preview: @Composable () -> Unit = {},
 ) {
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black)
             .testTag(TestTags.SETUP_SCREEN),
     ) {
+        // The rail runs along the right edge in landscape and along the bottom edge in portrait.
+        val landscape = maxWidth > maxHeight
         if (permission == PermissionUi.GRANTED) {
             preview()
         } else {
@@ -89,25 +91,28 @@ fun SetupScreen(
         var lineEdit by rememberSaveable(stateSaver = LineEditSaver) { mutableStateOf<LineEdit>(LineEdit.Off) }
         val editing = lineEdit as? LineEdit.Editing
         BackHandler(enabled = editing != null) { lineEdit = LineEdit.Off }
-        if (permission == PermissionUi.GRANTED) {
-            FinishLineOverlay(
-                line = if (editing != null) editing.draft else settings.finishLine,
-                mapping = mapping,
-                frameAspect = settings.resolution.width.toFloat() / settings.resolution.height,
-                editing = editing != null,
-                onLineChange = { lineEdit = LineEdit.Editing(it) },
-            )
-        }
-        StatusOverlay(
-            mode = mode,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(16.dp),
+        if (permission != PermissionUi.GRANTED) return@BoxWithConstraints
+        FinishLineOverlay(
+            line = if (editing != null) editing.draft else settings.finishLine,
+            mapping = mapping,
+            frameAspect = settings.resolution.width.toFloat() / settings.resolution.height,
+            editing = editing != null,
+            onLineChange = { lineEdit = LineEdit.Editing(it) },
         )
-        if (permission == PermissionUi.GRANTED && editing != null) {
-            val scope = rememberCoroutineScope()
-            LineEditControls(
+        val hasLine = settings.finishLine != null
+        val scope = rememberCoroutineScope()
+        // Room the rail takes, so the tip, the hint and the settings panel stay clear of it.
+        val railEnd = if (landscape) RAIL_THICKNESS else 0.dp
+        val railBottom = if (landscape) 0.dp else RAIL_THICKNESS
+        val slots = if (editing != null) {
+            LineEditTip(
+                edit = editing,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(start = 16.dp, top = 16.dp, end = 16.dp + railEnd),
+            )
+            lineEditSlots(
                 edit = editing,
                 onSet = {
                     editing.draft?.let(onFinishLineChange)
@@ -125,69 +130,26 @@ fun SetupScreen(
                     }
                 },
             )
-        } else if (permission == PermissionUi.GRANTED) {
-            val hasLine = settings.finishLine != null
-            Button(
-                onClick = { onSettingsOpenChange(!settingsOpen) },
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(16.dp)
-                    .testTag(TestTags.SETTINGS_BUTTON),
-            ) { Text(if (settingsOpen) "Close" else "Settings") }
+        } else {
             if (!settingsOpen) {
-                Column(
-                    modifier = Modifier
+                ReportProblemButton(
+                    onReportProblem,
+                    Modifier
                         .align(Alignment.TopStart)
                         .windowInsetsPadding(WindowInsets.safeDrawing)
-                        .padding(start = 16.dp, top = 64.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    // Without a line no crossing is ever marked, so Line is the next step: tertiary, not primary.
-                    val lineButtonColors = if (hasLine) {
-                        ButtonDefaults.buttonColors()
-                    } else {
-                        ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
-                    }
-                    Button(
-                        onClick = { lineEdit = LineEdit.Editing(settings.finishLine) },
-                        colors = lineButtonColors,
-                        modifier = Modifier.testTag(TestTags.LINE_BUTTON),
-                    ) { Text("Finish line") }
-                    ReviewButton(onReview)
-                    ReportProblemButton(onReportProblem)
+                        .padding(8.dp),
+                )
+                if (!hasLine) {
+                    StandbyHint(
+                        Modifier
+                            .align(if (landscape) Alignment.CenterEnd else Alignment.BottomCenter)
+                            .windowInsetsPadding(WindowInsets.safeDrawing)
+                            .padding(end = railEnd + 12.dp, bottom = railBottom + 12.dp)
+                            // In landscape the shutter is the third of four slots, 28 dp below the rail's centre.
+                            .offset(y = if (landscape) 28.dp else 0.dp),
+                    )
                 }
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .windowInsetsPadding(WindowInsets.safeDrawing)
-                        .padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (!hasLine) {
-                        Text(
-                            text = "Set the finish line to unlock standby",
-                            color = Color.White,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier
-                                .background(Color.Black.copy(alpha = 0.6f), MaterialTheme.shapes.small)
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
-                                .testTag(TestTags.STANDBY_HINT),
-                        )
-                    }
-                    Button(
-                        onClick = onStandby,
-                        enabled = hasLine,
-                        colors = ButtonDefaults.buttonColors(
-                            disabledContainerColor = Color.White.copy(alpha = 0.2f),
-                            disabledContentColor = Color.White.copy(alpha = 0.7f),
-                        ),
-                        modifier = Modifier.testTag(TestTags.STANDBY_BUTTON),
-                    ) { Text("Standby") }
-                }
-            }
-            if (settingsOpen) {
+            } else {
                 SettingsOverlay(
                     settings = settings,
                     capabilities = capabilities,
@@ -199,10 +161,19 @@ fun SetupScreen(
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
                         .windowInsetsPadding(WindowInsets.safeDrawing)
-                        .padding(top = 72.dp, end = 16.dp, bottom = 16.dp),
+                        .padding(top = 16.dp, end = railEnd + 16.dp, bottom = railBottom + 16.dp),
                 )
             }
+            idleSlots(
+                hasLine = hasLine,
+                settingsOpen = settingsOpen,
+                onSettings = { onSettingsOpenChange(!settingsOpen) },
+                onLine = { lineEdit = LineEdit.Editing(settings.finishLine) },
+                onStandby = onStandby,
+                onReview = onReview,
+            )
         }
+        SetupRail(slots, landscape, Modifier.align(if (landscape) Alignment.CenterEnd else Alignment.BottomCenter))
     }
 }
 
@@ -258,23 +229,6 @@ private fun PermissionRationale(
                 Text("Grant access")
             }
         }
-    }
-}
-
-@Composable
-internal fun StatusOverlay(mode: String, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .background(Color.White.copy(alpha = 0.85f), RoundedCornerShape(8.dp))
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-            .testTag(TestTags.STATUS_OVERLAY),
-    ) {
-        Text(
-            text = mode,
-            color = Color.Black,
-            style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.testTag(TestTags.STATUS_MODE),
-        )
     }
 }
 

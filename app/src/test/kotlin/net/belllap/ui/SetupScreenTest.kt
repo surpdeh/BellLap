@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -32,6 +34,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
@@ -77,13 +80,122 @@ class SetupScreenTest {
     )
 
     @Test
-    fun showsSetupScreenWithStatusOverlay() {
+    fun showsSetupScreenWithPreviewAndNoModeChip() {
         composeRule.setContent { Screen() }
 
         composeRule.onNodeWithTag(TestTags.SETUP_SCREEN).assertIsDisplayed()
-        composeRule.onNodeWithTag(TestTags.STATUS_OVERLAY).assertIsDisplayed()
-        composeRule.onNodeWithTag(TestTags.STATUS_MODE).assertTextEquals("SETUP")
         composeRule.onNodeWithTag(TestTags.CAMERA_PREVIEW_PLACEHOLDER).assertIsDisplayed()
+        // The SETUP chip did nothing, and Standby has its own chip.
+        composeRule.onNodeWithTag(TestTags.STATUS_OVERLAY).assertDoesNotExist()
+        composeRule.onNodeWithTag(TestTags.STATUS_MODE).assertDoesNotExist()
+    }
+
+    private fun bounds(tag: String) = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+
+    private val railTags = listOf(
+        TestTags.SETTINGS_BUTTON,
+        TestTags.LINE_BUTTON,
+        TestTags.STANDBY_BUTTON,
+        TestTags.REVIEW_BUTTON,
+    )
+
+    @Test
+    @Config(qualifiers = LANDSCAPE)
+    fun landscapeRailRunsDownTheRightEdgeInOrder() {
+        composeRule.setContent { Screen(onReview = {}, onReport = {}) }
+        val screen = bounds(TestTags.SETUP_SCREEN)
+        val rail = railTags.map { bounds(it) }
+        for (b in rail) assertTrue("$b is in the right-hand fifth of $screen", b.left > screen.right * 0.8f)
+        assertEquals("one column", 1, rail.map { it.center.x.toInt() / 4 }.toSet().size)
+        assertTrue("top to bottom", rail.zipWithNext().all { (a, b) -> a.bottom <= b.top })
+        val standby = rail[2]
+        assertEquals("round shutter", standby.width, standby.height, 1f)
+        assertTrue("the shutter is large: $standby", standby.width >= 64f * density)
+        // The report button sits in the opposite corner and the left of the preview stays free.
+        val report = bounds(TestTags.REPORT_BUTTON)
+        assertTopLeft(report, screen)
+        composeRule.onNodeWithTag(TestTags.STANDBY_HINT).assertIsDisplayed()
+        assertTrue("the hint stays left of the rail", bounds(TestTags.STANDBY_HINT).right <= rail.minOf { it.left })
+    }
+
+    @Test
+    @Config(qualifiers = PORTRAIT)
+    fun portraitRailRunsAlongTheBottomEdgeInOrder() {
+        composeRule.setContent { Screen(onReview = {}, onReport = {}) }
+        val screen = bounds(TestTags.SETUP_SCREEN)
+        val rail = railTags.map { bounds(it) }
+        for (b in rail) assertTrue("$b is in the bottom fifth of $screen", b.top > screen.bottom * 0.8f)
+        assertEquals("one row", 1, rail.map { it.center.y.toInt() / 4 }.toSet().size)
+        assertTrue("left to right", rail.zipWithNext().all { (a, b) -> a.right <= b.left })
+        val standby = rail[2]
+        assertEquals("round shutter", standby.width, standby.height, 1f)
+        val report = bounds(TestTags.REPORT_BUTTON)
+        assertTopLeft(report, screen)
+        val hint = bounds(TestTags.STANDBY_HINT)
+        assertTrue("the hint sits above the rail: $hint", hint.bottom <= rail.minOf { it.top })
+    }
+
+    @Test
+    @Config(qualifiers = PORTRAIT)
+    fun portraitEditingRailKeepsSetInTheShutterPosition() {
+        composeRule.setContent { Screen(settings = CaptureSettings(finishLine = stored), onReview = {}, onReport = {}) }
+        val shutter = bounds(TestTags.STANDBY_BUTTON)
+        composeRule.onNodeWithTag(TestTags.LINE_BUTTON).performClick()
+        assertEquals(shutter, bounds(TestTags.LINE_SET_BUTTON))
+        val screen = bounds(TestTags.SETUP_SCREEN)
+        val tip = bounds(TestTags.LINE_TIP)
+        for (tag in listOf(TestTags.LINE_CANCEL_BUTTON, TestTags.DETECT_BUTTON, TestTags.LINE_CLEAR_BUTTON)) {
+            val b = bounds(tag)
+            assertTrue("$tag is in the bottom rail: $b", b.top > screen.bottom * 0.8f)
+            assertTrue("$tag clears the tip $tip", b.top >= tip.bottom)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = LANDSCAPE)
+    fun landscapeEditingRailKeepsSetInTheShutterPosition() {
+        composeRule.setContent { Screen(settings = CaptureSettings(finishLine = stored), onReview = {}) }
+        val shutter = bounds(TestTags.STANDBY_BUTTON)
+        composeRule.onNodeWithTag(TestTags.LINE_BUTTON).performClick()
+        assertEquals(shutter, bounds(TestTags.LINE_SET_BUTTON))
+        val tip = bounds(TestTags.LINE_TIP)
+        for (tag in listOf(TestTags.LINE_CANCEL_BUTTON, TestTags.DETECT_BUTTON, TestTags.LINE_CLEAR_BUTTON)) {
+            assertTrue("$tag does not touch the tip", !bounds(tag).overlaps(tip))
+        }
+    }
+
+    @Test
+    @Config(qualifiers = LANDSCAPE)
+    fun clearAppearingDoesNotMoveSet() {
+        composeRule.setContent { Screen(onReview = {}) }
+        composeRule.onNodeWithTag(TestTags.LINE_BUTTON).performClick()
+        val before = bounds(TestTags.LINE_SET_BUTTON)
+        drawVerticalLine()
+        composeRule.onNodeWithTag(TestTags.LINE_CLEAR_BUTTON).assertIsDisplayed()
+        assertEquals(before, bounds(TestTags.LINE_SET_BUTTON))
+    }
+
+    @Test
+    @Config(qualifiers = PORTRAIT)
+    fun portraitSettingsPanelStaysAboveTheRail() {
+        composeRule.setContent { Screen(settingsOpen = true, onReview = {}, onReport = {}) }
+        val panel = bounds(TestTags.SETTINGS_OVERLAY)
+        for (tag in railTags) assertTrue("panel $panel clears $tag", panel.bottom <= bounds(tag).top)
+    }
+
+    @Test
+    @Config(qualifiers = LANDSCAPE)
+    fun landscapeSettingsPanelStaysLeftOfTheRail() {
+        composeRule.setContent { Screen(settingsOpen = true, onReview = {}, onReport = {}) }
+        val panel = bounds(TestTags.SETTINGS_OVERLAY)
+        for (tag in railTags) assertTrue("panel $panel clears $tag", panel.right <= bounds(tag).left)
+    }
+
+    @Test
+    fun reviewSlotIsAbsentWithoutAHost() {
+        composeRule.setContent { Screen() }
+        composeRule.onNodeWithTag(TestTags.REVIEW_BUTTON).assertDoesNotExist()
+        composeRule.onNodeWithTag(TestTags.REPORT_BUTTON).assertDoesNotExist()
     }
 
     @Test
@@ -210,6 +322,64 @@ class SetupScreenTest {
         composeRule.setContent { Screen(settingsOpen = true, settings = CaptureSettings(alertVolumePercent = 70)) }
         composeRule.onNodeWithTag(TestTags.SETUP_SCREEN)
             .captureRoboImage("src/test/screenshots/setup_settings_overlay.png")
+    }
+
+    @Test
+    @Config(qualifiers = LANDSCAPE)
+    fun landscapeIdleWithoutLineScreenshot() {
+        composeRule.setContent { Screen(onReview = {}, onReport = {}) }
+        composeRule.onNodeWithTag(TestTags.SETUP_SCREEN)
+            .captureRoboImage("src/test/screenshots/setup_landscape_idle_no_line.png")
+    }
+
+    @Test
+    @Config(qualifiers = LANDSCAPE)
+    fun landscapeIdleWithLineScreenshot() {
+        composeRule.setContent { Screen(settings = CaptureSettings(finishLine = stored), onReview = {}, onReport = {}) }
+        composeRule.onNodeWithTag(TestTags.SETUP_SCREEN)
+            .captureRoboImage("src/test/screenshots/setup_landscape_idle_with_line.png")
+    }
+
+    @Test
+    @Config(qualifiers = LANDSCAPE)
+    fun landscapeEditingScreenshot() {
+        composeRule.setContent { Screen(settings = CaptureSettings(finishLine = stored), onReview = {}, onReport = {}) }
+        composeRule.onNodeWithTag(TestTags.LINE_BUTTON).performClick()
+        composeRule.onNodeWithTag(TestTags.SETUP_SCREEN)
+            .captureRoboImage("src/test/screenshots/setup_landscape_editing.png")
+    }
+
+    @Test
+    @Config(qualifiers = PORTRAIT)
+    fun portraitIdleScreenshot() {
+        composeRule.setContent { Screen(onReview = {}, onReport = {}) }
+        composeRule.onNodeWithTag(TestTags.SETUP_SCREEN)
+            .captureRoboImage("src/test/screenshots/setup_portrait_idle.png")
+    }
+
+    @Test
+    @Config(qualifiers = PORTRAIT)
+    fun portraitEditingScreenshot() {
+        composeRule.setContent { Screen(settings = CaptureSettings(finishLine = stored), onReview = {}, onReport = {}) }
+        composeRule.onNodeWithTag(TestTags.LINE_BUTTON).performClick()
+        composeRule.onNodeWithTag(TestTags.SETUP_SCREEN)
+            .captureRoboImage("src/test/screenshots/setup_portrait_editing.png")
+    }
+
+    @Test
+    @Config(qualifiers = PORTRAIT)
+    fun portraitSettingsOverlayScreenshot() {
+        composeRule.setContent { Screen(settingsOpen = true, settings = withLine, onReview = {}, onReport = {}) }
+        composeRule.onNodeWithTag(TestTags.SETUP_SCREEN)
+            .captureRoboImage("src/test/screenshots/setup_portrait_settings.png")
+    }
+
+    @Test
+    @Config(qualifiers = LANDSCAPE)
+    fun landscapeSettingsOverlayScreenshot() {
+        composeRule.setContent { Screen(settingsOpen = true, settings = withLine, onReview = {}, onReport = {}) }
+        composeRule.onNodeWithTag(TestTags.SETUP_SCREEN)
+            .captureRoboImage("src/test/screenshots/setup_landscape_settings.png")
     }
 
     @Test
@@ -470,5 +640,19 @@ class SetupScreenTest {
         assertTrue(detectMessageFor(true, null).startsWith("No white line"))
         val s = net.belllap.vision.finishline.LineSuggestion(stored, 0.84f)
         assertTrue(detectMessageFor(true, s).contains("84%"))
+    }
+
+    private fun assertTopLeft(b: Rect, screen: Rect) =
+        assertTrue("$b is in the top left of $screen", b.left < screen.width * 0.2f && b.top < screen.height * 0.2f)
+
+    private val withLine = CaptureSettings(finishLine = stored)
+
+    private val density get() = composeRule.activity.resources.displayMetrics.density
+
+    private fun Rect.overlaps(o: Rect) = left < o.right && o.left < right && top < o.bottom && o.top < bottom
+
+    private companion object {
+        const val LANDSCAPE = "w800dp-h360dp-land-xhdpi"
+        const val PORTRAIT = "w411dp-h891dp-xhdpi"
     }
 }
