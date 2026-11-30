@@ -15,7 +15,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -26,6 +27,7 @@ import net.belllap.core.model.CrossingSource
 import net.belllap.core.model.Sidecar
 import net.belllap.core.model.SidecarCrossing
 import net.belllap.core.model.SidecarDevice
+import net.belllap.core.model.Vec2
 import net.belllap.core.statemachine.State
 import net.belllap.review.ReviewItem
 import net.belllap.review.ReviewListScreen
@@ -46,7 +48,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(qualifiers = "w411dp-h891dp-xhdpi")
 class ReviewScreensTest {
     @get:Rule
-    val composeRule = createComposeRule()
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val items = listOf(
         ReviewItem("b", "2026-11-28 Finish 2", "3 finishers, 60 fps"),
@@ -70,12 +72,22 @@ class ReviewScreensTest {
 
     private fun state() = ReviewState(sidecar(), 10_000_000L, { seeks += it }, { saved += it })
 
-    private fun setPlayer(state: ReviewState, onShareList: (String) -> Unit = {}) = composeRule.setContent {
-        ReviewPlayerScreen(state, onClose = {}, onShareList = onShareList) {
+    private fun setPlayer(
+        state: ReviewState,
+        onShareList: (String) -> Unit = {},
+        onClose: () -> Unit = {},
+        onShare: (Boolean) -> Unit = {},
+    ) = composeRule.setContent {
+        ReviewPlayerScreen(state, onClose = onClose, onShare = onShare, onShareList = onShareList) {
             Box(Modifier.fillMaxSize().background(Color(0xFF2E5E4E)), contentAlignment = Alignment.Center) {
                 Text("video", color = Color.White)
             }
         }
+    }
+
+    /** The system back gesture, delivered to the activity that hosts the composition. */
+    private fun pressSystemBack() = composeRule.runOnUiThread {
+        composeRule.activity.onBackPressedDispatcher.onBackPressed()
     }
 
     @Test
@@ -247,6 +259,95 @@ class ReviewScreensTest {
         composeRule.onNodeWithTag(ReviewTags.NOTE_BUTTON).assertIsNotEnabled()
         composeRule.onNodeWithTag(ReviewTags.ADD_MARK).performClick()
         composeRule.onNodeWithTag(ReviewTags.NOTE_BUTTON).assertIsEnabled()
+    }
+
+    @Test
+    fun listBackArrowAndSystemBackClose() {
+        var closed = 0
+        composeRule.setContent { ReviewListScreen(items, {}, { _, _ -> }, {}, { closed++ }) }
+        composeRule.onNodeWithTag(ReviewTags.CLOSE).performClick()
+        assertEquals(1, closed)
+        pressSystemBack()
+        assertEquals(2, closed)
+    }
+
+    @Test
+    fun playerBackArrowAndSystemBackLeave() {
+        var closed = 0
+        setPlayer(state(), onClose = { closed++ })
+        composeRule.onNodeWithTag(ReviewTags.CLOSE).performClick()
+        assertEquals(1, closed)
+        pressSystemBack()
+        assertEquals(2, closed)
+    }
+
+    @Test
+    fun finishListBackArrowAndSystemBackReturnToThePlayer() {
+        var closed = 0
+        setPlayer(state(), onClose = { closed++ })
+        composeRule.onNodeWithTag(ReviewTags.FINISH_LIST_BUTTON).performClick()
+        composeRule.onNodeWithTag(ReviewTags.FINISH_LIST).assertIsDisplayed()
+        composeRule.onNodeWithTag(ReviewTags.FINISH_LIST_BACK).performClick()
+        composeRule.onNodeWithTag(ReviewTags.PLAYER_SCREEN).assertIsDisplayed()
+        composeRule.onNodeWithTag(ReviewTags.FINISH_LIST_BUTTON).performClick()
+        pressSystemBack()
+        composeRule.onNodeWithTag(ReviewTags.PLAYER_SCREEN).assertIsDisplayed()
+        composeRule.onNodeWithTag(ReviewTags.FINISH_LIST).assertDoesNotExist()
+        assertEquals(0, closed)
+    }
+
+    @Test
+    fun transportLabelsSayWhatTheyStep() {
+        setPlayer(state())
+        composeRule.onNodeWithTag(ReviewTags.PREVIOUS_FINISHER).assertTextContains("\u25C0 Finisher")
+        composeRule.onNodeWithTag(ReviewTags.STEP_BACK).assertTextContains("\u22121 frame")
+        composeRule.onNodeWithTag(ReviewTags.STEP_FORWARD).assertTextContains("+1 frame")
+        composeRule.onNodeWithTag(ReviewTags.NEXT_FINISHER).assertTextContains("Finisher \u25B6")
+    }
+
+    @Test
+    fun shareMenuOffersFrameAndZoomedOnlyWhenZoomed() {
+        val shared = mutableListOf<Boolean>()
+        val state = state()
+        setPlayer(state, onShare = { shared += it })
+        composeRule.onNodeWithTag(ReviewTags.SHARE_MENU).performClick()
+        composeRule.onNodeWithTag(ReviewTags.SHARE_CROP).assertIsNotEnabled()
+        composeRule.onNodeWithTag(ReviewTags.SHARE_FRAME).performClick()
+        assertEquals(listOf(false), shared)
+        composeRule.runOnUiThread { state.applyGesture(Vec2(0f, 0f), Vec2(0f, 0f), 2f, Vec2(100f, 100f)) }
+        composeRule.onNodeWithTag(ReviewTags.SHARE_MENU).performClick()
+        composeRule.onNodeWithTag(ReviewTags.SHARE_CROP).assertIsEnabled().performClick()
+        assertEquals(listOf(false, true), shared)
+    }
+
+    @Test
+    fun deleteMarkIsSeparateFromTheOtherMarkEdits() {
+        val state = state()
+        setPlayer(state)
+        val delete = composeRule.onNodeWithTag(ReviewTags.DELETE_MARK).fetchSemanticsNode().boundsInRoot
+        val move = composeRule.onNodeWithTag(ReviewTags.MOVE_MARK).fetchSemanticsNode().boundsInRoot
+        val add = composeRule.onNodeWithTag(ReviewTags.ADD_MARK).fetchSemanticsNode().boundsInRoot
+        val note = composeRule.onNodeWithTag(ReviewTags.NOTE_BUTTON).fetchSemanticsNode().boundsInRoot
+        assert(add.top == move.top && move.top == note.top) { "Add mark, Move here and Note share a row" }
+        assert(delete.top >= move.bottom) { "Delete mark sits below that row, $delete vs $move" }
+        composeRule.onNodeWithTag(ReviewTags.DELETE_MARK).assertIsEnabled().performClick()
+        assertEquals(listOf(90, 150), state.sidecar.crossings.map { it.frameIndex })
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land-xhdpi")
+    fun landscapePlayerPutsTheVideoLeftOfTheControls() {
+        setPlayer(state())
+        val video = composeRule.onNodeWithTag(ReviewTags.ZOOM_AREA).fetchSemanticsNode().boundsInRoot
+        val step = composeRule.onNodeWithTag(ReviewTags.STEP_FORWARD).fetchSemanticsNode().boundsInRoot
+        val delete = composeRule.onNodeWithTag(ReviewTags.DELETE_MARK).fetchSemanticsNode().boundsInRoot
+        assert(video.right <= step.left) { "video $video is left of the controls $step" }
+        assert(video.height > 200f) { "the video keeps most of the height, $video" }
+        composeRule.onNodeWithTag(ReviewTags.DELETE_MARK).assertIsDisplayed()
+        val screen = composeRule.onNodeWithTag(ReviewTags.PLAYER_SCREEN).fetchSemanticsNode().boundsInRoot
+        assert(delete.bottom <= screen.bottom) { "Delete mark stays on screen, $delete vs $screen" }
+        composeRule.onNodeWithTag(ReviewTags.PLAYER_SCREEN)
+            .captureRoboImage("src/test/screenshots/review_player_landscape.png")
     }
 
     @Test

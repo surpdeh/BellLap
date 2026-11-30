@@ -1,5 +1,6 @@
 package net.belllap.review
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +17,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,6 +41,7 @@ fun ReviewListScreen(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    BackHandler(onBack = onClose)
     var renaming by remember { mutableStateOf<ReviewItem?>(null) }
     var deleting by remember { mutableStateOf<ReviewItem?>(null) }
     Column(
@@ -52,17 +53,7 @@ fun ReviewListScreen(
             .testTag(ReviewTags.LIST_SCREEN),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text("Review", color = Color.White, style = MaterialTheme.typography.headlineSmall)
-            OutlinedButton(
-                onClick = onClose,
-                modifier = Modifier.testTag(ReviewTags.CLOSE),
-            ) { Text("Close", color = Color.White) }
-        }
+        ReviewTopBar("Review", onBack = onClose, backTag = ReviewTags.CLOSE)
         if (items.isEmpty()) {
             Text(
                 "No recordings yet.",

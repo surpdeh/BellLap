@@ -1,5 +1,6 @@
 package net.belllap.review
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +17,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,6 +43,7 @@ fun FinishListScreen(
     modifier: Modifier = Modifier,
 ) {
     val placings = state.sidecar.placings()
+    BackHandler(onBack = onBack)
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -52,21 +53,7 @@ fun FinishListScreen(
             .testTag(ReviewTags.FINISH_LIST),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(
-                "Finish list: ${state.sidecar.name}",
-                color = Color.White,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
-            )
-            OutlinedButton(onClick = onBack, modifier = Modifier.testTag(ReviewTags.FINISH_LIST_BACK)) {
-                Text("Back", color = Color.White)
-            }
-        }
+        ReviewTopBar("Finish list: ${state.sidecar.name}", onBack = onBack, backTag = ReviewTags.FINISH_LIST_BACK)
         if (placings.isEmpty()) {
             Text(
                 "No finishers marked.",
