@@ -24,6 +24,7 @@ jobs:
       BELLLAP_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
       BELLLAP_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
       KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+      INVITE_TOKEN: ${{ secrets.BELLLAP_INVITE_TOKEN }}
       HAS_PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
     steps:
       - uses: actions/checkout@v7
@@ -46,7 +47,13 @@ jobs:
       - name: Build signed APK and AAB
         run: |
           version="${GITHUB_REF_NAME#v}"
-          ./gradlew assembleRelease bundleRelease \
+          # Only the sideloaded APK carries the invite token. The AAB goes to Play, where App Check works, and a
+          # token there would override it. An empty secret builds without a token, as before.
+          ./gradlew assembleRelease \
+            -Pbelllap.versionName="$version" \
+            -Pbelllap.versionCode="$GITHUB_RUN_NUMBER" \
+            -Pbelllap.inviteToken="$INVITE_TOKEN"
+          ./gradlew bundleRelease \
             -Pbelllap.versionName="$version" \
             -Pbelllap.versionCode="$GITHUB_RUN_NUMBER"
 

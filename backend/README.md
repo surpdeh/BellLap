@@ -89,6 +89,8 @@ npx wrangler secret put INVITE_TOKEN_HASHES  # paste the whole JSON object
 
 The secret is a JSON object of label to lowercase SHA-256 hex. To revoke a token, delete its label from the object and put the secret again. A missing, empty or malformed secret means no invite is valid. The Worker never stores the tokens, only hashes.
 
+The release workflow embeds the token from the repository secret `BELLLAP_INVITE_TOKEN` into the signed APK only (`-Pbelllap.inviteToken`). The AAB for Play is built without it, so Play installs keep using App Check. Add the secret under Settings, Secrets and variables, Actions. Its hash must be a label in `INVITE_TOKEN_HASHES`. The GitHub Release publishes the APK, so while the repo is public anyone can read the token out of it.
+
 A token embedded in an APK can be extracted, so it limits spam and does not prove anything about the device.
 
 ### 5. Worker secrets
