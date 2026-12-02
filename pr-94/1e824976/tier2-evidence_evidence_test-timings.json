@@ -1,0 +1,155 @@
+{
+ "schema": 1,
+ "context": {
+  "run_id": "46914395088",
+  "run_attempt": "1",
+  "sha": "82150a1a68651aadb092608429151cd90539760f",
+  "ref": "refs/pull/94/merge",
+  "event": "pull_request",
+  "runner_os": "ubuntu26",
+  "runner_image_version": "20261122.9.1",
+  "avd_cache_hit": "true",
+  "boot": "snapshot",
+  "cpus": 4
+ },
+ "phases_at_s": {
+  "emulator_ready": 0.0,
+  "apks_ready": 58.8,
+  "tests_start": 58.8,
+  "tests_end": 304.1,
+  "evidence_collected": 307.7
+ },
+ "phase_spans_s": {
+  "emulator_ready->apks_ready": 58.8,
+  "apks_ready->tests_start": 0.0,
+  "tests_start->tests_end": 245.4,
+  "tests_end->evidence_collected": 3.5
+ },
+ "tests_total_s": 221.4,
+ "tests": [
+  {
+   "module": "app",
+   "class": "net.belllap.ReplayRaceSynthTest",
+   "name": "journeyAtRealTimeShowsEveryMode",
+   "seconds": 116.998,
+   "outcome": "passed"
+  },
+  {
+   "module": "app",
+   "class": "net.belllap.AcquisitionRecordingTest",
+   "name": "recordNowWritesAnMp4AndAValidSidecar",
+   "seconds": 16.416,
+   "outcome": "passed"
+  },
+  {
+   "module": "app",
+   "class": "net.belllap.BugReportFlowTest",
+   "name": "backFromConsentSendsNothing",
+   "seconds": 16.023,
+   "outcome": "passed"
+  },
+  {
+   "module": "app",
+   "class": "net.belllap.ReviewPlayerTest",
+   "name": "opensTheFixtureNudgesZoomsAndEditsMarks",
+   "seconds": 15.277,
+   "outcome": "passed"
+  },
+  {
+   "module": "app",
+   "class": "net.belllap.BugReportFlowTest",
+   "name": "describeConsentSendFilesTheIssue",
+   "seconds": 14.839,
+   "outcome": "passed"
+  },
+  {
+   "module": "app",
+   "class": "net.belllap.ReviewPlayerTest",
+   "name": "sharesTheFrameFullAndZoomed",
+   "seconds": 13.536,
+   "outcome": "passed"
+  },
+  {
+   "module": "app",
+   "class": "net.belllap.LaunchTest",
+   "name": "launchesToSetupScreen",
+   "seconds": 10.748,
+   "outcome": "passed"
+  },
+  {
+   "module": "app",
+   "class": "net.belllap.StandbyBellNowTest",
+   "name": "bellNowArmsFromStandby",
+   "seconds": 9.459,
+   "outcome": "passed"
+  },
+  {
+   "module": "capture",
+   "class": "net.belllap.capture.PreRollEncoderTest",
+   "name": "preRollAndLiveVideoSpliceWithContinuousPts",
+   "seconds": 7.128,
+   "outcome": "passed"
+  },
+  {
+   "module": "audio:android",
+   "class": "net.belllap.audio.android.YamnetOnDeviceTest",
+   "name": "fullCascadeWithYamnetFindsBothBellLapsInTheFixture",
+   "seconds": 0.604,
+   "outcome": "passed"
+  },
+  {
+   "module": "app",
+   "class": "net.belllap.DeviceProbeTest",
+   "name": "probesTheDeviceAndSavesJson",
+   "seconds": 0.378,
+   "outcome": "passed"
+  },
+  {
+   "module": "audio:android",
+   "class": "net.belllap.audio.android.YamnetOnDeviceTest",
+   "name": "modelLoadsAndScoresSilenceLowAndAllClassesAsProbabilities",
+   "seconds": 0.022,
+   "outcome": "passed"
+  }
+ ],
+ "in_test_phases_s": {
+  "acquisition": {
+   "seed": 0.805,
+   "standby_click": 1.038,
+   "arming": 0.995,
+   "warmup": 1.733,
+   "acquisition_start": 0.693,
+   "recording": 2.0,
+   "stop": 1.233,
+   "finalize": 0.033
+  },
+  "journey": {
+   "setup_preview": 4.968,
+   "prepare": 8.988,
+   "wait_standby": 4.117,
+   "idle_standby": 0.072,
+   "shot_standby": 1.25,
+   "wait_arming": 38.21,
+   "idle_arming": 0.017,
+   "shot_arming": 0.822,
+   "wait_armed": 3.214,
+   "idle_armed": 0.012,
+   "shot_armed": 0.336,
+   "wait_acquisition": 15.5,
+   "idle_acquisition": 0.061,
+   "shot_acquisition": 0.553,
+   "prepare_wait": 0.019,
+   "replay": 27.04,
+   "total": 100.257,
+   "stage_bell": 3.45,
+   "stage_flag": 65.939,
+   "stage_crossing": 1.802,
+   "stage_decode": 41.159,
+   "stage_sleep": 0.0,
+   "stage_wait_audio": 6.551,
+   "stage_wait_video": 7.288,
+   "stage_listener": 0.239,
+   "test_total": 113.896
+  }
+ }
+}
