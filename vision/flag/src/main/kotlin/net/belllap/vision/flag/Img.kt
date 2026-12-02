@@ -2,7 +2,7 @@ package net.belllap.vision.flag
 
 import net.belllap.vision.core.Frame
 
-/** A downscaled luma image. */
+/** A downscaled luma image: the whole frame, or a crop of it. */
 internal class Img(val px: IntArray, val w: Int, val h: Int) {
     /** Summed-area table, so any box sum is four reads. */
     val integral: IntArray = IntArray((w + 1) * (h + 1)).also { out ->
@@ -20,6 +20,10 @@ internal class Img(val px: IntArray, val w: Int, val h: Int) {
             integral[y0 * (w + 1) + x0]
 
     private fun mean(x0: Int, y0: Int, x1: Int, y1: Int) = boxSum(x0, y0, x1, y1) / ((x1 - x0) * (y1 - y0))
+
+    /** The chequered tile test: an alternating X-corner in the tile, and a bimodal histogram. */
+    fun isChequered(x0: Int, y0: Int, tile: Int, radii: List<Int>, contrast: Int, bimodalShare: Double): Boolean =
+        hasCorner(x0, y0, tile, radii, contrast) && isBimodal(x0, y0, tile, contrast, bimodalShare)
 
     /** True if any pixel of the tile is the centre of an alternating X-corner at one of [radii]. */
     fun hasCorner(x0: Int, y0: Int, tile: Int, radii: List<Int>, contrast: Int): Boolean {
@@ -81,16 +85,18 @@ internal class Img(val px: IntArray, val w: Int, val h: Int) {
 
     companion object {
         /** Integer box-average so the image is at most [maxWidth] wide. */
-        fun of(f: Frame, maxWidth: Int): Img {
-            val k = maxOf(1, f.width / maxWidth)
-            val w = f.width / k
-            val h = f.height / k
+        fun of(f: Frame, maxWidth: Int): Img = crop(f, 0, 0, f.width, f.height, maxOf(1, f.width / maxWidth))
+
+        /** The [width] x [height] crop at ([x], [y]), box-averaged by the integer factor [k]. Must lie in the frame. */
+        fun crop(f: Frame, x: Int, y: Int, width: Int, height: Int, k: Int): Img {
+            val w = width / k
+            val h = height / k
             val px = IntArray(w * h)
-            for (y in 0 until h) {
-                for (x in 0 until w) {
+            for (cy in 0 until h) {
+                for (cx in 0 until w) {
                     var sum = 0
-                    for (dy in 0 until k) for (dx in 0 until k) sum += f.lumaAt(x * k + dx, y * k + dy)
-                    px[y * w + x] = sum / (k * k)
+                    for (dy in 0 until k) for (dx in 0 until k) sum += f.lumaAt(x + cx * k + dx, y + cy * k + dy)
+                    px[cy * w + cx] = sum / (k * k)
                 }
             }
             return Img(px, w, h)
