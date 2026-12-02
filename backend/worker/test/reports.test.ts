@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Env } from '../src/env';
 import { MAX_DESCRIPTION, MAX_REQUEST_BYTES } from '../src/caps';
 import { attachmentKey, loadManifest, manifestKey, saveManifest, withStatus, type ReportManifest } from '../src/manifest';
 import {
@@ -8,6 +9,7 @@ import {
   call,
   countingLimiter,
   fakeNetwork,
+  inviteSecret,
   newInstallId,
   reportBody,
   strangerKeys,
@@ -108,6 +110,129 @@ describe('integrity', () => {
       expect(sub.status).toBe(401);
     });
   }
+});
+
+describe('invite tokens', () => {
+  const TOKEN = 'a1'.repeat(24);
+  const UNVERIFIED = 'Unverified: sideloaded build, invite "alice-pixel"';
+  const withInvites = async (extra: Partial<Env> = {}): Promise<Env> =>
+    testEnv({
+      INVITE_TOKEN_HASHES: await inviteSecret({ 'alice-pixel': TOKEN, bob: 'b2'.repeat(24) }),
+      INVITE_LIMITER: countingLimiter(100),
+      ...extra,
+    });
+
+  async function fileIssue(e: Env, opts: { token?: string | null; invite?: string } = {}): Promise<string> {
+    const body = reportBody();
+    const res = await call('/v1/reports', { body, env: e, ...opts });
+    expect(res.status).toBe(201);
+    const { reportId } = await res.json<Created>();
+    await uploadAll(reportId, body);
+    expect((await call(`/v1/reports/${reportId}/submit`, { env: e, ...opts })).status).toBe(201);
+    return String(issueCalls()[0]?.body.body);
+  }
+
+  it('files an issue with the unverified line using only an invite', async () => {
+    const issueBody = await fileIssue(await withInvites(), { token: null, invite: TOKEN });
+    expect(issueBody).toContain(UNVERIFIED);
+  });
+
+  it('records the credential in the manifest', async () => {
+    const res = await call('/v1/reports', { body: reportBody(), env: await withInvites(), token: null, invite: TOKEN });
+    const { reportId } = await res.json<Created>();
+    expect((await loadManifest(env.REPORTS, reportId))?.manifest.credential).toEqual({ kind: 'invite', label: 'alice-pixel' });
+  });
+
+  it('rejects a wrong token with 401', async () => {
+    const res = await call('/v1/reports', { body: reportBody(), env: await withInvites(), token: null, invite: 'nope' });
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: 'integrity_failed' });
+    const sub = await call(`/v1/reports/${crypto.randomUUID()}/submit`, { env: await withInvites(), token: null, invite: 'nope' });
+    expect(sub.status).toBe(401);
+  });
+
+  it('rejects a request with no credential headers with 401', async () => {
+    const res = await call('/v1/reports', { body: reportBody(), env: await withInvites(), token: null });
+    expect(res.status).toBe(401);
+  });
+
+  const malformed: [string, string | undefined][] = [
+    ['missing', undefined],
+    ['empty', ''],
+    ['not JSON', 'not json'],
+    ['an array', '[]'],
+    ['a string', '"x"'],
+    ['null', 'null'],
+    ['a non-hex hash', JSON.stringify({ 'alice-pixel': 'zz' })],
+    ['an uppercase hash', JSON.stringify({ 'alice-pixel': 'A'.repeat(64) })],
+    ['a non-string hash', JSON.stringify({ 'alice-pixel': 1 })],
+  ];
+  for (const [label, secret] of malformed) {
+    it(`answers 401, not 500, when INVITE_TOKEN_HASHES is ${label}`, async () => {
+      const e = testEnv(secret === undefined ? {} : { INVITE_TOKEN_HASHES: secret });
+      const res = await call('/v1/reports', { body: reportBody(), env: e, token: null, invite: TOKEN });
+      expect(res.status).toBe(401);
+    });
+  }
+
+  it('rejects a revoked label (absent from the secret)', async () => {
+    const e = testEnv({ INVITE_TOKEN_HASHES: await inviteSecret({ bob: 'b2'.repeat(24) }) });
+    const res = await call('/v1/reports', { body: reportBody(), env: e, token: null, invite: TOKEN });
+    expect(res.status).toBe(401);
+  });
+
+  it('keeps valid entries when another entry is malformed', async () => {
+    const good = JSON.parse(await inviteSecret({ 'alice-pixel': TOKEN })) as Record<string, string>;
+    const e = testEnv({ INVITE_TOKEN_HASHES: JSON.stringify({ ...good, broken: 'xyz' }), INVITE_LIMITER: countingLimiter(100) });
+    expect((await call('/v1/reports', { body: reportBody(), env: e, token: null, invite: TOKEN })).status).toBe(201);
+  });
+
+  it('passes an invalid App Check token when the invite is valid', async () => {
+    const bad = await appCheckToken({ key: strangerKeys.privateKey });
+    const issueBody = await fileIssue(await withInvites(), { token: bad, invite: TOKEN });
+    expect(issueBody).toContain(UNVERIFIED);
+  });
+
+  it('does not require the invite credential kind to match on submit', async () => {
+    const e = await withInvites();
+    const body = reportBody();
+    const { reportId } = await (await call('/v1/reports', { body, env: e })).json<Created>();
+    await uploadAll(reportId, body);
+    expect((await call(`/v1/reports/${reportId}/submit`, { env: e, token: null, invite: TOKEN })).status).toBe(201);
+  });
+
+  it('limits an invite label with 429 and leaves other labels alone', async () => {
+    const e = await withInvites({ INVITE_LIMITER: countingLimiter(2) });
+    for (let i = 0; i < 2; i++) {
+      expect((await call('/v1/reports', { body: reportBody(), env: e, token: null, invite: TOKEN })).status).toBe(201);
+    }
+    const res = await call('/v1/reports', { body: reportBody(), env: e, token: null, invite: TOKEN });
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: 'rate_limited' });
+    expect((await call('/v1/reports', { body: reportBody(), env: e, token: null, invite: 'b2'.repeat(24) })).status).toBe(201);
+  });
+
+  it('does not apply the invite limit to App Check requests', async () => {
+    const e = await withInvites({ INVITE_LIMITER: countingLimiter(0) });
+    expect((await call('/v1/reports', { body: reportBody(), env: e })).status).toBe(201);
+  });
+
+  it('leaves the App Check path unchanged and the issue body free of the unverified line', async () => {
+    const issueBody = await fileIssue(await withInvites());
+    expect(issueBody).not.toContain('Unverified');
+  });
+
+  it('renders a manifest written before credentials existed', async () => {
+    const e = await withInvites();
+    const body = reportBody();
+    const { reportId } = await (await call('/v1/reports', { body, env: e })).json<Created>();
+    const loaded = await loadManifest(env.REPORTS, reportId);
+    const { credential: _, ...legacy } = loaded!.manifest;
+    await env.REPORTS.put(manifestKey(reportId), JSON.stringify(legacy));
+    await uploadAll(reportId, body);
+    expect((await call(`/v1/reports/${reportId}/submit`, { env: e })).status).toBe(201);
+    expect(String(issueCalls()[0]?.body.body)).not.toContain('Unverified');
+  });
 });
 
 describe('caps', () => {

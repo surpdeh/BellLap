@@ -6,7 +6,7 @@ import com.google.firebase.FirebaseOptions
 import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
 import kotlinx.coroutines.suspendCancellableCoroutine
-import java.io.IOException
+import timber.log.Timber
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -34,12 +34,13 @@ class FirebaseAppCheckTokenSource(private val context: Context, private val apiK
             appCheck.getAppCheckToken(false)
                 .addOnSuccessListener { cont.resume(it.token) }
                 .addOnFailureListener {
+                    Timber.w(it, "App Check token failed")
                     cont.resumeWithException(
-                        IOException("App Check token failed: ${it.message}", it),
+                        AppCheckUnavailableException("App Check token failed: ${it.message}", it),
                     )
                 }
         } catch (e: IllegalStateException) {
-            cont.resumeWithException(IOException("App Check is unavailable: ${e.message}", e))
+            cont.resumeWithException(AppCheckUnavailableException("App Check is unavailable: ${e.message}", e))
         }
     }
 

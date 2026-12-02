@@ -76,6 +76,23 @@ App Check proves a request comes from the genuine BellLap app on a real device.
 
 The Worker accepts only RS256 tokens signed by a key in `https://firebaseappcheck.googleapis.com/v1/jwks`, with issuer `https://firebaseappcheck.googleapis.com/<project number>`, audience `projects/<project number>` and subject equal to the App ID. There is no bypass and no dev mode.
 
+### Invite tokens for sideloaded builds
+
+Sideloaded APKs cannot pass Play Integrity, so App Check fails for them. As a second path, the Worker accepts the header `X-BellLap-Invite: <token>` when App Check is absent or invalid. Invited reports are filed with the line `Unverified: sideloaded build, invite "<label>"` in the issue body, and each label is limited to 5 requests per 60 s.
+
+```bash
+T=$(openssl rand -hex 24)                    # mint a token and give it to the tester
+printf %s "$T" | sha256sum                   # its hash: the first field of the output
+npx wrangler secret put INVITE_TOKEN_HASHES  # paste the whole JSON object
+# {"alice-pixel": "<sha256 hex of alice's token>", "bob": "<sha256 hex of bob's token>"}
+```
+
+The secret is a JSON object of label to lowercase SHA-256 hex. To revoke a token, delete its label from the object and put the secret again. A missing, empty or malformed secret means no invite is valid. The Worker never stores the tokens, only hashes.
+
+The release workflow embeds the token from the repository secret `BELLLAP_INVITE_TOKEN` into the signed APK only (`-Pbelllap.inviteToken`). The AAB for Play is built without it, so Play installs keep using App Check. Add the secret under Settings, Secrets and variables, Actions. Its hash must be a label in `INVITE_TOKEN_HASHES`. The GitHub Release publishes the APK, so while the repo is public anyone can read the token out of it.
+
+A token embedded in an APK can be extracted, so it limits spam and does not prove anything about the device.
+
 ### 5. Worker secrets
 
 From `backend/worker`, after `npx wrangler login`:
@@ -110,7 +127,7 @@ Until `CLOUDFLARE_API_TOKEN` is set, the deploy job skips and says so in the ste
 
 Base URL: the Worker's URL, for example `https://belllap-bugreport.<subdomain>.workers.dev`. Every response is JSON. A failure is `{"error": "<code>", ...}`.
 
-Both endpoints require the header `X-Firebase-AppCheck: <App Check token>`.
+Both endpoints require the header `X-Firebase-AppCheck: <App Check token>`, or, for sideloaded builds, `X-BellLap-Invite: <token>`.
 
 ### `POST /v1/reports`
 
@@ -181,7 +198,7 @@ No body. Safe to retry: the outcome depends on the stored state of the report, n
 | Status | `error` | Meaning |
 |---|---|---|
 | `400` | `invalid_request` | Validation failed. `issues` lists `{path, message}` for each problem. |
-| `401` | `integrity_failed` | App Check token missing or invalid. |
+| `401` | `integrity_failed` | App Check token and invite token both missing or invalid. |
 | `413` | `payload_too_large` | Request body over 64 KiB. |
 | `429` | `rate_limited` | Over the per-install or per-IP limit. Back off for a minute. |
 | `503` | `not_configured` | The Worker is missing a secret or var. |

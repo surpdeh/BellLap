@@ -52,6 +52,7 @@ class FakeBackend(private val nowMs: () -> Long = System::currentTimeMillis) : C
     private val reports = ConcurrentHashMap<String, ReportRecord>()
     private val scripts = Endpoint.entries.associateWith { ConcurrentLinkedQueue<Scripted>() }
     private val requestLog = CopyOnWriteArrayList<String>()
+    private val headerLog = CopyOnWriteArrayList<Pair<String, Map<String, String>>>()
 
     val baseUrl: String = "http://127.0.0.1:${server.localPort}"
 
@@ -63,10 +64,16 @@ class FakeBackend(private val nowMs: () -> Long = System::currentTimeMillis) : C
     var appCheckToken: String = VALID_TOKEN
 
     @Volatile
+    var inviteToken: String = VALID_INVITE
+
+    @Volatile
     var urlTtlMs: Long = DEFAULT_TTL_MS
 
     /** `METHOD path` of every request received, in order. */
     val requests: List<String> get() = requestLog.toList()
+
+    /** `METHOD path` with the lower-cased request headers of every request received, in order. */
+    val requestHeaders: List<Pair<String, Map<String, String>>> get() = headerLog.toList()
 
     val issues: List<FakeIssue> get() = reports.values.mapNotNull { it.issue }.sortedBy { it.number }
 
@@ -117,6 +124,7 @@ class FakeBackend(private val nowMs: () -> Long = System::currentTimeMillis) : C
         val input = socket.getInputStream().buffered()
         val request = runCatching { readRequest(input) }.getOrNull() ?: return
         requestLog += "${request.method} ${request.path.substringBefore('?')}"
+        headerLog += "${request.method} ${request.path.substringBefore('?')}" to request.headers
         if (!online) return
         val response = runCatching { route(request) }.getOrNull() ?: return
         val body = response.second.toByteArray()
@@ -167,7 +175,9 @@ class FakeBackend(private val nowMs: () -> Long = System::currentTimeMillis) : C
         val length = r.headers["content-length"]?.toIntOrNull() ?: 0
         val body = ByteArray(length).also { r.input.readNBytes(it, 0, length) }
         scripts.getValue(endpoint).poll()?.let { return it.status to it.body }
-        if (r.headers["x-firebase-appcheck"] != appCheckToken) return failure(UNAUTHORIZED, "integrity_failed")
+        val validAppCheck = r.headers["x-firebase-appcheck"] == appCheckToken
+        val validInvite = r.headers["x-belllap-invite"] == inviteToken
+        if (!validAppCheck && !validInvite) return failure(UNAUTHORIZED, "integrity_failed")
         return block(body)
     }
 
@@ -290,6 +300,7 @@ class FakeBackend(private val nowMs: () -> Long = System::currentTimeMillis) : C
 
     companion object {
         const val VALID_TOKEN = "fake-app-check-token"
+        const val VALID_INVITE = "fake-invite-token"
         private const val BACKLOG = 16
         private const val LOOPBACK_V4: Byte = 127 // the URL says 127.0.0.1; getLoopbackAddress() can be ::1 on Android
         private const val SOCKET_TIMEOUT_MS = 30_000

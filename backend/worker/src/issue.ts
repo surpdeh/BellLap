@@ -47,6 +47,9 @@ export function renderIssue(m: ReportManifest, r2: Pick<Config['r2'], 'accountId
     `| Device | ${cell(m.device)} |`,
     `| Created | ${cell(m.createdAt)} |`,
     `| Install | ${cell(m.installId.slice(0, 8))} |`,
+    ...(m.credential?.kind === 'invite'
+      ? ['', `Unverified: sideloaded build, invite "${oneLine(m.credential.label).replace(/"/g, "'")}"`]
+      : []),
     '',
     '### Description',
     '',

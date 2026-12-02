@@ -2,28 +2,35 @@ import { MAX_REQUEST_BYTES, SUBMIT_STALE_MS } from './caps';
 import type { Config } from './env';
 import { GitHubError, createIssue } from './github';
 import { BodyTooLarge, fail, json, readBounded } from './http';
-import { verifyAppCheck } from './integrity';
+import { verifyAppCheck, verifyInvite, type Credential } from './integrity';
 import { renderIssue } from './issue';
 import { attachmentKey, loadManifest, saveManifest, withStatus, type ReportManifest } from './manifest';
 import { presignPut } from './presign';
 import { CreateReportRequest, flattenIssues } from './schema';
 
 export const APP_CHECK_HEADER = 'X-Firebase-AppCheck';
+export const INVITE_HEADER = 'X-BellLap-Invite';
 
-/** Shared gate for both endpoints: the per-IP limit first (cheap), then App Check. */
-async function gate(req: Request, cfg: Config): Promise<Response | null> {
+/**
+ * Shared gate for both endpoints: the per-IP limit first (cheap), then App Check, then an invite token.
+ * Invited requests also pass the per-label limit.
+ */
+async function gate(req: Request, cfg: Config): Promise<Response | Credential> {
   const ip = req.headers.get('CF-Connecting-IP') ?? 'unknown';
   if (!(await cfg.ipLimiter.limit({ key: ip })).success) return fail(429, 'rate_limited');
-  if (!(await verifyAppCheck(req.headers.get(APP_CHECK_HEADER), cfg.firebase))) return fail(401, 'integrity_failed');
-  return null;
+  if (await verifyAppCheck(req.headers.get(APP_CHECK_HEADER), cfg.firebase)) return { kind: 'app_check' };
+  const label = await verifyInvite(req.headers.get(INVITE_HEADER), cfg.invites);
+  if (label === null) return fail(401, 'integrity_failed');
+  if (!(await cfg.inviteLimiter.limit({ key: label })).success) return fail(429, 'rate_limited');
+  return { kind: 'invite', label };
 }
 
 const installAllowed = async (cfg: Config, installId: string): Promise<boolean> =>
   (await cfg.installLimiter.limit({ key: installId })).success;
 
 export async function createReport(req: Request, cfg: Config, now: Date): Promise<Response> {
-  const denied = await gate(req, cfg);
-  if (denied) return denied;
+  const credential = await gate(req, cfg);
+  if (credential instanceof Response) return credential;
 
   let raw: unknown;
   try {
@@ -47,6 +54,7 @@ export async function createReport(req: Request, cfg: Config, now: Date): Promis
     device: body.device,
     description: body.description,
     attachments: body.attachments.map((a) => ({ ...a, key: attachmentKey(reportId, a.name) })),
+    credential,
     status: { state: 'awaiting_uploads' },
   };
   await saveManifest(cfg.reports, manifest);
@@ -57,8 +65,8 @@ export async function createReport(req: Request, cfg: Config, now: Date): Promis
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export async function submitReport(req: Request, cfg: Config, reportId: string, now: Date): Promise<Response> {
-  const denied = await gate(req, cfg);
-  if (denied) return denied;
+  const gated = await gate(req, cfg);
+  if (gated instanceof Response) return gated;
 
   const loaded = UUID.test(reportId) ? await loadManifest(cfg.reports, reportId) : null;
   if (!loaded) return fail(404, 'not_found');

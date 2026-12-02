@@ -32,9 +32,11 @@ class ReportQueueTest {
     @After
     fun tearDown() = fake.close()
 
+    private var invite: String? = null
+
     private fun queue(maxRetries: Int = 8, advanceOnSleep: Long = 0) = ReportQueue(
         ReportStore(root),
-        HttpReportApi(fake.baseUrl),
+        HttpReportApi(fake.baseUrl, invite),
         { token.token() },
         { now },
         RetryPolicy(maxRetries) {
@@ -210,6 +212,79 @@ class ReportQueueTest {
         q.retry(queued.localId)
         assertEquals(ProcessResult.DONE, q.process())
         assertTrue(q.reports.value.single().state is ReportState.Filed)
+    }
+
+    @Test
+    fun inviteOnlyClientFilesTheReportWithoutAppCheckAndNeverSendsTheInviteToStorage() = runTest {
+        invite = FakeBackend.VALID_INVITE
+        token = AppCheckTokenSource { "" }
+        val q = queue()
+        enqueue(q, draft("a.zip"))
+
+        assertEquals(ProcessResult.DONE, q.process())
+
+        assertTrue(q.reports.value.single().state is ReportState.Filed)
+        assertEquals(1, fake.issues.size)
+        val sent = fake.requestHeaders
+        val worker = sent.filter { it.first.startsWith("POST") }
+        assertEquals(2, worker.size)
+        worker.forEach { (_, h) ->
+            assertEquals(FakeBackend.VALID_INVITE, h["x-belllap-invite"])
+            assertFalse(h.containsKey("x-firebase-appcheck"))
+        }
+        val put = sent.single { it.first.startsWith("PUT") }.second
+        assertFalse(put.containsKey("x-belllap-invite"))
+        assertFalse(put.containsKey("x-firebase-appcheck"))
+    }
+
+    @Test
+    fun wrongInviteIsTerminalLikeARejectedAppCheck() = runTest {
+        invite = "wrong"
+        token = AppCheckTokenSource { "" }
+        val q = queue()
+        val queued = enqueue(q, draft("a.zip"))
+
+        assertEquals(ProcessResult.DONE, q.process())
+        val failed = q.reports.value.single().state as ReportState.Failed
+        assertFalse(failed.retryable)
+        assertTrue(q.reports.value.single().isFinished)
+
+        invite = FakeBackend.VALID_INVITE
+        val fixed = queue()
+        fixed.retry(queued.localId)
+        assertEquals(ProcessResult.DONE, fixed.process())
+        assertTrue(fixed.reports.value.single().state is ReportState.Filed)
+    }
+
+    @Test
+    fun blankAppCheckTokenSendsNoAppCheckHeader() = runTest {
+        token = AppCheckTokenSource { " " }
+        val q = queue()
+        enqueue(q, draft("a.zip"))
+
+        q.process()
+
+        assertTrue(fake.requestHeaders.none { it.second.containsKey("x-firebase-appcheck") })
+        assertTrue(q.reports.value.single().state is ReportState.Failed)
+    }
+
+    @Test
+    fun unavailableAppCheckIsNotHammeredInProcess() = runTest {
+        var calls = 0
+        token = AppCheckTokenSource {
+            calls++
+            throw AppCheckUnavailableException("Too many attempts.", null)
+        }
+        val q = queue()
+        enqueue(q, draft("a.zip"))
+
+        assertEquals(ProcessResult.RETRY_LATER, q.process())
+
+        assertEquals("Firebase throttles repeated token requests, so one run asks once", 1, calls)
+        assertTrue(slept.isEmpty())
+        val failed = q.reports.value.single().state as ReportState.Failed
+        assertTrue(failed.retryable)
+        assertTrue(failed.message.contains("Too many attempts"))
     }
 
     @Test
