@@ -78,3 +78,21 @@ Findings on first replay (report only, not gating):
 - **Flag:** the F16 defaults never see this flag (`iou` 0). Lowering `cornerContrast` to 40 gives `iou` 0.74, but `box_recall` stays at 0 to 0.11: the boxes are on building windows, a number plate and a jersey. The pan makes every tile "moving", so the motion gate does not separate the flag from background texture, and only the largest chequered group is reported. Interval IoU alone is not a valid flag metric on handheld footage; use the box metrics.
 - **Crossings:** the slit-scan detector times riders well (refined recall 0.875, max error 1 frame) but over-counts heavily (precision about 0.3). Head-on, a rider's front wheel, rear wheel and legs reach the strip one after another, and each looks like a new onset. Side-by-side riders are separated better than in a side-on view, because each sits at its own position along the line.
 - **Not usable:** source frames 251-280 (fast pan back with tilt and roll; the line cannot be tracked), and crossings on the unpainted part of the line left of the white edge line, which are not labelled.
+
+### `staged_flag`, `bgrade_side_flag`, `agrade_side_*`: flag and side-on finishes (issue #92)
+
+Three handheld phone clips, all 848x478 at about 29.8 fps (VFR; `labels.json` uses the nominal 29.833). They were filmed at the same venue, with the official on a stool on the kerb by a painted double white line. Bucket keys are `source/726015370-…`, `source/726015501-…` and `source/726015500-…`; each spec's `_source` names the full key. Specs: `testing/fixtures/real-specs/{staged_flag,bgrade_side_flag,agrade_side_flag,agrade_side_cross}.json`.
+
+| Fixture | Frames | Labels | Use |
+|---|---|---|---|
+| `staged_flag` | all 117 | `flagIntervals` [0, 117); 13 `flagBoxes` | A staged display, not a race. Large flag (90-230 px) in full sun, still for 1 s then waved. Texture distractors: the striped jersey and a bright bag |
+| `bgrade_side_flag` | all 458 | `flagIntervals` [0, 458); 24 `flagBoxes` | B-grade finish shot close to the official. Large flag, waved, then lowered onto his lap from about 420 but still in view. Riders stay in the background and never reach the line, so there are no crossings |
+| `agrade_side_flag` | source 0-339 | `flagIntervals` [0, 340); 17 `flagBoxes` | A-grade finish from across the road. The flag looks as it does in a real finish: small (25-65 px), overcast, dense bush behind. Riders pass close and fill the frame |
+| `agrade_side_cross` | source 60-199, band-stabilised | `finishLine` (the double line), 4 `crossings` | Riders cross a diagonal line left to right. Two near riders overlap (78 and 80), then a far-side rider crosses at 87 |
+
+Findings on first replay (report only, not gating):
+
+- **Flag:** large flags are found. `bgrade_side_flag` gives `iou` 0.96 and `box_recall` 0.92. `staged_flag` gives `iou` 0.86 and `box_recall` 0.77; its 0.54 s start error is the hysteresis lag at frame 0. The small A-grade flag is not found at the F16 defaults (`iou` 0). With `cornerContrast` 40, `iou` rises only to 0.23 and `box_precision` falls to 0, so the box is on something else. The same failure shows on `nc_agrade_flag`: flags of about 30 px against bush texture are the open problem.
+- **Crossings:** timing is good (`recall` 1.0, max error 1 frame), but the detector over-counts badly (`precision` 0.10, refined 0.14). Riders near the camera are huge, and their legs, wheels and arms each reach the line strip separately.
+- **Label accuracy:** the camera is not on the line. For near riders the wheel's contact with the road is below the frame, so crossings 27, 78 and 80 are extrapolated (±2 frames). Crossing 87 is seen directly (±1).
+- **Not used:** A-grade source 200-404. The camera pans about 65 px, and band stabilisation lets the line wander 30-40 px through parallax. `--track-line` follows yellow paint and loses this white line. That part holds a mid-road crossing at source 258 and far riders at 326-350, so a white-line tracker would add them. From 340 the camera tilts down to the road.
