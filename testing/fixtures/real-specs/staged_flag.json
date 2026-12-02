@@ -1,0 +1,109 @@
+{
+ "_source": "726015370-c4b13779-f221-4519-98f6-be9ae0717df4.mp4 (bucket: source/726015370-c4b13779-f221-4519-98f6-be9ae0717df4.mp4; issue #92; 848x478, ~29.8 fps VFR, 117 frames, 3.9 s)",
+ "_recipe": "scripts/fixtures/clip-video.py 726015370-c4b13779-f221-4519-98f6-be9ae0717df4.mp4 staged_flag --spec testing/fixtures/real-specs/staged_flag.json",
+ "_notes": [
+  "Staged display, not a race: the official sits on the near kerb by the painted line and shows the flag to a still, handheld camera.",
+  "Flag hangs still from its stick 0-29, then is waved through the rest of the clip. It is in view on every frame, so one interval covers the clip.",
+  "Large flag (90-230 px), full sun, hard shadows; a bright multicoloured bag at the right edge and the official's striped jersey are the texture distractors.",
+  "flagBoxes are hand keyframes every 10 frames (source pixels, +-10 px), read off a 50 px grid."
+ ],
+ "flagFrames": [
+  [
+   0,
+   117
+  ]
+ ],
+ "flagBoxes": [
+  [
+   0,
+   250,
+   216,
+   106,
+   234
+  ],
+  [
+   10,
+   248,
+   226,
+   104,
+   218
+  ],
+  [
+   20,
+   250,
+   226,
+   104,
+   218
+  ],
+  [
+   30,
+   236,
+   84,
+   144,
+   230
+  ],
+  [
+   40,
+   464,
+   0,
+   116,
+   166
+  ],
+  [
+   50,
+   548,
+   212,
+   134,
+   80
+  ],
+  [
+   60,
+   528,
+   216,
+   92,
+   172
+  ],
+  [
+   70,
+   512,
+   210,
+   88,
+   192
+  ],
+  [
+   80,
+   540,
+   164,
+   64,
+   202
+  ],
+  [
+   90,
+   436,
+   64,
+   182,
+   112
+  ],
+  [
+   100,
+   286,
+   64,
+   134,
+   160
+  ],
+  [
+   110,
+   176,
+   230,
+   180,
+   100
+  ],
+  [
+   116,
+   216,
+   278,
+   200,
+   118
+  ]
+ ]
+}

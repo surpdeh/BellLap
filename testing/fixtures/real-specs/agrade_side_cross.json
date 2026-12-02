@@ -1,0 +1,36 @@
+{
+ "_source": "726015500-b51776cd-3b0f-43db-a936-03e5f6669af0.mp4 (bucket: source/726015500-b51776cd-3b0f-43db-a936-03e5f6669af0.mp4; issue #92; 848x478, ~29.8 fps VFR, 405 frames, 13.6 s)",
+ "_recipe": "scripts/fixtures/clip-video.py 726015500-b51776cd-3b0f-43db-a936-03e5f6669af0.mp4 agrade_side_cross --start 60 --end 200 --stabilise 0,0,848,150 --spec testing/fixtures/real-specs/agrade_side_cross.json",
+ "_notes": [
+  "Source frames 60-199, stabilised on the bush band above the far kerb (handheld drift up to 12 px). Coordinates are output pixels (834x478); frame 0 = source 60.",
+  "Camera on the near kerb a little off the line, looking across the road: the painted double white line runs diagonally from the bottom-left up to the official, and riders cross it left to right.",
+  "finishLine is the centre of the double line, fitted on rider-free frames (x = 478 - 1.436 (y - 300)); it holds to +-5 px over the segment.",
+  "Crossings: first frame the front tyre reaches the line where the rider's wheel meets the road. 27 (Velo kit) and 78 (white helmet) ride near the camera and 80 (red kit) closer still; their contact points are below the frame, so those frames are extrapolated, +-2. 87 (yellow fork, far side of the road) is seen directly, +-1.",
+  "78 and 80 overlap in the image (80 passes in front of 78), then 87 follows 0.25 s later behind them: hard for a slit-scan detector.",
+  "Not used: source 200-404. The camera pans about 65 px from 200 to 270 and the band stabilisation lets the line wander 30-40 px (parallax; --track-line follows yellow paint and loses this white line). The rider crossing at source 258 (mid-road, +-1) and the far riders at 326-350 are in that part."
+ ],
+ "finishLine": [
+  227,
+  475,
+  524,
+  268
+ ],
+ "crossings": [
+  [
+   27,
+   1
+  ],
+  [
+   78,
+   2
+  ],
+  [
+   80,
+   3
+  ],
+  [
+   87,
+   4
+  ]
+ ]
+}
