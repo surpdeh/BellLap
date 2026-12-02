@@ -5,13 +5,12 @@ import kotlinx.coroutines.runBlocking
 import net.belllap.audio.source.WavFileAudioSource
 import net.belllap.core.model.FinishLine
 import net.belllap.core.model.NormPoint
-import net.belllap.testing.fixtures.BoxLabel
 import net.belllap.testing.fixtures.Labels
 import net.belllap.vision.core.Frame
 import net.belllap.vision.core.ImageSequenceFrameSource
 import net.belllap.vision.flag.FlagBox
 import net.belllap.vision.flag.FlagConfig
-import net.belllap.vision.flag.FlagResult
+import net.belllap.vision.flag.MlFlagDetector
 import java.io.File
 
 /** Replays fixtures from disk (through the file-backed sources) into the detectors and computes metrics. */
@@ -26,14 +25,24 @@ object ReplayRunner {
     /** One row per frame of every flag fixture of the last [run]: `fixture,frame,pts_ms,visible,box,texture_box`. */
     val flagTrace = ArrayList<String>()
 
+    /** As [flagTrace] for the F35 model path, with `model_ran` and the best held `top_score`. See [FLAG_ML_HEADER]. */
+    val flagMlTrace = ArrayList<String>()
+    const val FLAG_ML_HEADER = "fixture,frame,pts_ms,model_ran,top_score,visible,box,texture_box"
+
+    /** The flag fixtures the last [run] scored with the model path, as `fixture: model sha256`. */
+    val flagMlScored = ArrayList<String>()
+
     fun run(
         fixturesRoot: File,
         names: List<String>,
         stage1: Stage1 = Stage1.Off,
         flagConfig: FlagConfig = FlagConfig(),
+        flagMl: FlagMl? = null,
     ): Map<String, Double> {
         val out = sortedMapOf<String, Double>()
         flagTrace.clear()
+        flagMlTrace.clear()
+        flagMlScored.clear()
         for (name in names) {
             val dir = File(fixturesRoot, name)
             val labels = Labels.load(File(dir, Labels.FILE_NAME))
@@ -43,6 +52,7 @@ object ReplayRunner {
                 val frames = loadFrames(dir, labels)
                 if (labels.flagIntervals.isNotEmpty() || labels.distractors.any { it.kind == Labels.BANNER_KIND }) {
                     flag(frames, labels, prefix, out, flagConfig)
+                    flagMl?.dumpFor(name)?.let { mlFlag(frames, labels, prefix, out, FlagDump.load(it), flagMl) }
                 }
                 if (labels.crossings.isNotEmpty()) crossings(frames, labels, prefix, out, line(labels))
             }
@@ -97,50 +107,32 @@ object ReplayRunner {
         run.results.forEachIndexed { i, r ->
             flagTrace += "$prefix,$i,${frames[i].ptsNs / NS_PER_MS},${r.visible},${r.box.csv()},${r.textureBox.csv()}"
         }
-        val found = run.intervals
-        val truth = labels.flagIntervals.map { it.startNs until it.endNs }
-        out["$prefix.flag.iou"] = Metrics.intervalIou(truth, found)
-        out["$prefix.flag.interval_count_error"] = Math.abs(found.size - truth.size).toDouble()
-        out["$prefix.flag.max_start_error_ms"] = truth.zip(found).maxOfOrNull {
-                (t, f) ->
-            Math.abs(f.first - t.first) / NS_PER_MS
-        } ?: 0.0
-        if (labels.flagBoxes.isNotEmpty()) flagBoxes(frames, run, labels, prefix, out)
-        if (truth.isEmpty()) {
-            // A distractor-only fixture: any visible frame is a false positive. (With a real flag, hysteresis lag
-            // at the edges is not one, and shows in iou and max_start_error_ms instead.)
-            val frameMs = NS_PER_S / requireNotNull(labels.fps) / NS_PER_MS
-            out["$prefix.flag.false_visible_ms"] = run.visible.count { it } * frameMs
-        }
+        FlagMetrics.score(frames, run, labels, "$prefix.flag", out)
     }
 
-    /**
-     * Localisation on the labelled keyframes. `box_recall`: share of keyframes where the reported flag box overlaps
-     * the label. `box_precision`: of the keyframes with a reported box, the share that overlaps. `texture_recall`:
-     * as `box_recall` for the texture-only box, so a miss can be blamed on texture or on motion.
-     */
-    private fun flagBoxes(
+    /** F35: the model path from precomputed detections, scored like F16 under `<prefix>.flag_ml.*`. */
+    private fun mlFlag(
         frames: List<Frame>,
-        run: FlagRun,
         labels: Labels,
         prefix: String,
         out: MutableMap<String, Double>,
+        dump: FlagDump,
+        options: FlagMl,
     ) {
-        val keys = labels.flagBoxes.filter { it.frame < frames.size }
-        fun hits(pick: (FlagResult) -> FlagBox?) = keys.count { k ->
-            val f = frames[k.frame]
-            pick(run.results[k.frame])?.overlaps(k, f.width, f.height) == true
+        val model = RecordingModel(PrecomputedFlagBoxModel(dump, frames))
+        val detector = MlFlagDetector(model, options.config)
+        var i = 0
+        val run = FlagRun.over(frames) { f ->
+            model.ran = false
+            detector.accept(f).also { r ->
+                val top = model.topScore?.let { "%.3f".format(it) }.orEmpty()
+                flagMlTrace += "$prefix,${i++},${f.ptsNs / NS_PER_MS}," +
+                    "${model.ran},$top,${r.visible},${r.box.csv()},${r.textureBox.csv()}"
+            }
         }
-        val reported = keys.count { run.results[it.frame].box != null }
-        out["$prefix.flag.box_recall"] = hits { it.box }.toDouble() / keys.size
-        out["$prefix.flag.box_precision"] = if (reported == 0) 0.0 else hits { it.box }.toDouble() / reported
-        out["$prefix.flag.texture_recall"] = hits { it.textureBox }.toDouble() / keys.size
-    }
-
-    private fun FlagBox.overlaps(k: BoxLabel, w: Int, h: Int): Boolean {
-        val kx0 = k.x * w
-        val ky0 = k.y * h
-        return x < kx0 + k.width * w && kx0 < x + width && y < ky0 + k.height * h && ky0 < y + height
+        FlagMetrics.score(frames, run, labels, "$prefix.flag_ml", out)
+        out["$prefix.flag_ml.model_runs"] = model.runs.toDouble()
+        flagMlScored += "$prefix: ${dump.model} ${dump.sha256}"
     }
 
     /** The fixture's labelled finish line; synthetic fixtures carry none and use the scene's line. */

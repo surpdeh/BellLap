@@ -47,13 +47,15 @@ fun replayRealMain(args: Array<String>) {
     }
     val stage1 = Stage1.fromSystemProperties()
     val flagConfig = flagConfigFromSystemProperties()
-    val metrics = ReplayRunner.run(root, names, stage1, flagConfig)
+    val flagMl = FlagMl.fromSystemProperties()
+    val metrics = ReplayRunner.run(root, names, stage1, flagConfig, flagMl)
     println("bell stage 1: ${stage1.label}; flag config: $flagConfig")
     if (stage1 is Stage1.Dump) return
     File(outDir, "real-flag-trace.csv").writeText(
         (listOf("fixture,frame,pts_ms,visible,box,texture_box") + ReplayRunner.flagTrace)
             .joinToString("\n", postfix = "\n"),
     )
+    writeFlagMl(outDir, "real-flag-ml-trace.csv", flagMl)
     File(outDir, "real-bell-trace.csv").writeText(
         (listOf("fixture,event,pts_ms,detail") + ReplayRunner.bellTrace).joinToString("\n", postfix = "\n"),
     )
@@ -64,6 +66,7 @@ fun replayRealMain(args: Array<String>) {
                 put("schemaVersion", 1)
                 put("status", "ran")
                 put("bellStage1", stage1.label)
+                flagMl?.let { put("flagMl", it.label) }
                 put("fixtures", JsonArray(names.map(::JsonPrimitive)))
                 put("metrics", buildJsonObject { metrics.forEach { (k, v) -> put(k, v) } })
             },
@@ -87,7 +90,10 @@ fun main(args: Array<String>) {
     FixtureWriter.write(fixturesDir, fixtures)
 
     val stage1 = Stage1.fromSystemProperties()
-    val metrics = ReplayRunner.run(fixturesDir, FixtureWriter.loadManifest(fixturesDir), stage1).toSortedMap()
+    val flagMl = FlagMl.fromSystemProperties()
+    val names = FixtureWriter.loadManifest(fixturesDir)
+    val metrics = ReplayRunner.run(fixturesDir, names, stage1, flagMl = flagMl).toSortedMap()
+    writeFlagMl(outDir, "flag-ml-trace.csv", flagMl)
     metrics += ReplayRunner.bellTotals(metrics)
     val hours = System.getProperty("belllap.bell.ambienceHours")?.toIntOrNull() ?: DEFAULT_AMBIENCE_HOURS
     val ambience = AmbienceReplay.run(hours, stage1, Fixtures.DEFAULT_SEED)
@@ -117,6 +123,19 @@ fun main(args: Array<String>) {
     violations.forEach { println("THRESHOLD VIOLATION: $it") }
     println("Wrote ${metricsFile.path}")
     if (violations.isNotEmpty()) exitProcess(1)
+}
+
+/** The F35 trace beside the F16 one, and which fixtures the model path scored. Without `-Pflag.ml`, no trace. */
+private fun writeFlagMl(outDir: File, traceName: String, flagMl: FlagMl?) {
+    if (flagMl == null) {
+        File(outDir, traceName).delete() // a stale trace from an earlier -Pflag.ml run would mislead
+        return
+    }
+    File(outDir, traceName).writeText(
+        (listOf(ReplayRunner.FLAG_ML_HEADER) + ReplayRunner.flagMlTrace).joinToString("\n", postfix = "\n"),
+    )
+    println("flag ML: ${flagMl.label}")
+    println("flag ML scored ${ReplayRunner.flagMlScored.size} fixtures: ${ReplayRunner.flagMlScored}")
 }
 
 private fun writeMetrics(file: File, metrics: Map<String, Double>, violations: List<String>, stage1: Stage1) {

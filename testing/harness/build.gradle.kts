@@ -13,6 +13,11 @@ dependencies {
 }
 
 val reportsDir = layout.buildDirectory.dir("reports")
+val flagMlKeys = listOf("flag.ml", "flag.ml.confirm", "flag.ml.minScore", "flag.ml.acceptScore", "flag.ml.intervalMs")
+
+/** A relative `-Pflag.ml` dir is taken from the repo root, not from this module (the JavaExec working dir). */
+fun flagMlValue(key: String, value: String): String =
+    if (key == "flag.ml") rootProject.file(value).absolutePath else value
 
 tasks.register<JavaExec>("replay") {
     group = "verification"
@@ -32,6 +37,14 @@ tasks.register<JavaExec>("replay") {
         }
     }
     providers.gradleProperty("bell.scores").orNull?.let { inputs.file(it) }
+    // F35 model path from precomputed detections: -Pflag.ml=<dir of <fixture>.json dumps> (see FlagMl.kt).
+    flagMlKeys.forEach { key ->
+        providers.gradleProperty(key).orNull?.let {
+            systemProperty("belllap.$key", flagMlValue(key, it))
+            inputs.property(key, it)
+        }
+    }
+    providers.gradleProperty("flag.ml").orNull?.let { inputs.dir(rootProject.file(it)) }
 }
 
 tasks.register<JavaExec>("replayReal") {
@@ -43,7 +56,7 @@ tasks.register<JavaExec>("replayReal") {
     outputs.upToDateWhen { false } // fixtures live outside the build; always re-run
     outputs.dir(reportsDir)
     args(reportsDir.get().asFile.absolutePath, root.absolutePath)
-    listOf("bell.dump", "bell.scores", "flag.analysisWidth", "flag.cornerContrast").forEach { key ->
-        providers.gradleProperty(key).orNull?.let { systemProperty("belllap.$key", it) }
+    (listOf("bell.dump", "bell.scores", "flag.analysisWidth", "flag.cornerContrast") + flagMlKeys).forEach { key ->
+        providers.gradleProperty(key).orNull?.let { systemProperty("belllap.$key", flagMlValue(key, it)) }
     }
 }
