@@ -21,6 +21,7 @@ android {
             "FIREBASE_API_KEY",
             "\"${providers.gradleProperty("belllap.firebaseApiKey").getOrElse("")}\"",
         )
+        buildConfigField("String", "INVITE_TOKEN", "\"${providers.gradleProperty("belllap.inviteToken").getOrElse("")}\"")
     }
 
     // F41: the release keystore comes from the environment (release.yml decodes it from secrets).

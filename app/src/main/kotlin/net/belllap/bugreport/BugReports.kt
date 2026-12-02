@@ -25,16 +25,17 @@ private class SwitchableApi(private val current: () -> ReportApi) : ReportApi {
 /** The app's bug-report services: the queue under `filesDir/bugreports`, the Worker client and the install id. */
 class BugReports(
     private val context: Context,
+    private val credential: ReportCredential,
     private val appCheck: AppCheckTokenSource,
     private val nowMs: () -> Long = System::currentTimeMillis,
 ) {
     private val real: ReportApi? = BuildConfig.REPORTS_URL.takeIf {
         it.isNotEmpty()
-    }?.let { HttpReportApi(it.trimEnd('/')) }
+    }?.let { HttpReportApi(it.trimEnd('/'), (credential as? ReportCredential.Invite)?.token) }
 
-    /** False in a build with no Worker URL or Firebase API key: Send stays disabled with a visible explanation. */
+    /** False in a build with no Worker URL and no Firebase API key or invite token: Send stays disabled. */
     val configured: Boolean
-        get() = ReportOverrides.api != null || (real != null && BuildConfig.FIREBASE_API_KEY.isNotEmpty())
+        get() = ReportOverrides.api != null || (real != null && credential != ReportCredential.None)
 
     val queue: ReportQueue by lazy {
         val api = SwitchableApi { ReportOverrides.api ?: real ?: throw IOException("Bug reports are not configured") }
@@ -67,7 +68,12 @@ class BugReports(
     }
 }
 
-/** Placeholder until Firebase App Check is wired; every upload then waits and retries. */
+/** Placeholder when no credential is configured; every upload then waits and retries. */
 object NotConfiguredAppCheck : AppCheckTokenSource {
     override suspend fun token(): String = throw IOException("App Check is not configured in this build")
+}
+
+/** The invite path sends no App Check header, so there is no token to ask Firebase for. */
+object NoAppCheck : AppCheckTokenSource {
+    override suspend fun token(): String = ""
 }

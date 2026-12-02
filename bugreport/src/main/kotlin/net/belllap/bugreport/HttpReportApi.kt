@@ -12,8 +12,11 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
 
-/** The F23 client over `HttpURLConnection`. [baseUrl] is the Worker's URL without a trailing slash. */
-class HttpReportApi(private val baseUrl: String) : ReportApi {
+/**
+ * The F23 client over `HttpURLConnection`. [baseUrl] is the Worker's URL without a trailing slash. [inviteToken], when
+ * set, goes out as `X-BellLap-Invite` on the Worker calls only, never on the presigned upload.
+ */
+class HttpReportApi(private val baseUrl: String, private val inviteToken: String? = null) : ReportApi {
     @Serializable
     private class AttachmentDto(val name: String, val kind: String, val contentType: String, val size: Long)
 
@@ -110,7 +113,8 @@ class HttpReportApi(private val baseUrl: String) : ReportApi {
         withContext(Dispatchers.IO) {
             val conn = open(url, "POST")
             try {
-                conn.setRequestProperty("X-Firebase-AppCheck", appCheckToken)
+                if (appCheckToken.isNotBlank()) conn.setRequestProperty("X-Firebase-AppCheck", appCheckToken)
+                if (!inviteToken.isNullOrBlank()) conn.setRequestProperty("X-BellLap-Invite", inviteToken)
                 if (json != null) {
                     val bytes = json.toByteArray()
                     conn.setRequestProperty("Content-Type", "application/json")

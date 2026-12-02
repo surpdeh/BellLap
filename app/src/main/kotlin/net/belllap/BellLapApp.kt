@@ -19,7 +19,9 @@ import net.belllap.audio.source.MicAudioSource
 import net.belllap.bugreport.AppCheckTokenSource
 import net.belllap.bugreport.BugReports
 import net.belllap.bugreport.FirebaseAppCheckTokenSource
+import net.belllap.bugreport.NoAppCheck
 import net.belllap.bugreport.NotConfiguredAppCheck
+import net.belllap.bugreport.ReportCredential
 import net.belllap.bugreport.ReportWorker
 import net.belllap.capture.CameraXAcquisitionSink
 import net.belllap.capture.DeviceProbe
@@ -56,10 +58,16 @@ class BellLapApp : Application(), SessionHostProvider {
     /** Stage 1 of the bell cascade, loaded once (it maps a 4 MB model). Shared by the session and Replay. */
     val bellClassifier: BellClassifier by lazy { YamnetBellClassifier.loadOrFallback(this) }
 
-    val bugReports: BugReports by lazy { BugReports(this, appCheck()) }
+    val bugReports: BugReports by lazy {
+        val credential = ReportCredential.of(BuildConfig.FIREBASE_API_KEY, BuildConfig.INVITE_TOKEN)
+        BugReports(this, credential, appCheck(credential))
+    }
 
-    private fun appCheck(): AppCheckTokenSource = BuildConfig.FIREBASE_API_KEY.takeIf { it.isNotEmpty() }
-        ?.let { FirebaseAppCheckTokenSource(this, it) } ?: NotConfiguredAppCheck
+    private fun appCheck(credential: ReportCredential): AppCheckTokenSource = when (credential) {
+        is ReportCredential.Invite -> NoAppCheck
+        ReportCredential.AppCheck -> FirebaseAppCheckTokenSource(this, BuildConfig.FIREBASE_API_KEY)
+        ReportCredential.None -> NotConfiguredAppCheck
+    }
 
     /** Whether MainActivity is started (on screen). The headless camera (F33) takes over while it is not. */
     val activityVisible = MutableStateFlow(false)
