@@ -213,6 +213,25 @@ class ReportQueueTest {
     }
 
     @Test
+    fun unavailableAppCheckIsNotHammeredInProcess() = runTest {
+        var calls = 0
+        token = AppCheckTokenSource {
+            calls++
+            throw AppCheckUnavailableException("Too many attempts.", null)
+        }
+        val q = queue()
+        enqueue(q, draft("a.zip"))
+
+        assertEquals(ProcessResult.RETRY_LATER, q.process())
+
+        assertEquals("Firebase throttles repeated token requests, so one run asks once", 1, calls)
+        assertTrue(slept.isEmpty())
+        val failed = q.reports.value.single().state as ReportState.Failed
+        assertTrue(failed.retryable)
+        assertTrue(failed.message.contains("Too many attempts"))
+    }
+
+    @Test
     fun invalidDraftCannotBeQueued() = runTest {
         val q = queue()
         val result = q.enqueue(ReportDraft(" ", emptyList()), context)

@@ -37,6 +37,9 @@ private sealed interface Outcome {
     data class Retry(val reason: RetryReason, val report: QueuedReport, val why: String) : Outcome
 
     data class Terminal(val message: String) : Outcome
+
+    /** Stop this run without retrying in process; the next worker run tries again. */
+    data class Defer(val report: QueuedReport, val why: String) : Outcome
 }
 
 /**
@@ -83,6 +86,7 @@ class ReportUploader(
                     }
                 }
                 is Outcome.Terminal -> halted = fail(report, outcome.message, retryable = false)
+                is Outcome.Defer -> halted = fail(outcome.report, outcome.why, retryable = true)
             }
         }
         return halted ?: report
@@ -92,6 +96,8 @@ class ReportUploader(
         advance(report)
     } catch (e: CancellationException) {
         throw e
+    } catch (e: AppCheckUnavailableException) {
+        Outcome.Defer(report, e.message ?: "App Check is unavailable")
     } catch (e: IOException) {
         Outcome.Retry(RetryReason.NETWORK, report, e.message ?: "network error")
     } catch (e: ApiException) {
