@@ -106,12 +106,14 @@ export interface CallOptions {
   ip?: string;
   env?: Env;
   headers?: Record<string, string>;
+  invite?: string;
 }
 
 export async function call(path: string, opts: CallOptions = {}): Promise<Response> {
   const headers = new Headers(opts.headers);
   const token = opts.token === undefined ? await appCheckToken() : opts.token;
   if (token !== null) headers.set('X-Firebase-AppCheck', token);
+  if (opts.invite !== undefined) headers.set('X-BellLap-Invite', opts.invite);
   headers.set('CF-Connecting-IP', opts.ip ?? freshIp());
   const hasBody = opts.rawBody !== undefined || opts.body !== undefined;
   if (hasBody) headers.set('Content-Type', 'application/json');
@@ -121,6 +123,17 @@ export async function call(path: string, opts: CallOptions = {}): Promise<Respon
     ...(hasBody ? { body: opts.rawBody ?? JSON.stringify(opts.body) } : {}),
   });
   return worker.fetch(req as Request<unknown, IncomingRequestCfProperties>, opts.env ?? testEnv());
+}
+
+export async function sha256Hex(s: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** An INVITE_TOKEN_HASHES secret value holding the given label -> token pairs. */
+export async function inviteSecret(tokens: Record<string, string>): Promise<string> {
+  const entries = await Promise.all(Object.entries(tokens).map(async ([label, t]) => [label, await sha256Hex(t)] as const));
+  return JSON.stringify(Object.fromEntries(entries));
 }
 
 export const newInstallId = (): string => crypto.randomUUID();

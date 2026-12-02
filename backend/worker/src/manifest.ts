@@ -1,3 +1,4 @@
+import type { Credential } from './integrity';
 import type { AttachmentSpec } from './schema';
 
 export const MANIFEST_NAME = 'manifest.json';
@@ -24,6 +25,8 @@ export interface ReportManifest {
   device: string;
   description: string;
   attachments: StoredAttachment[];
+  /** Absent on manifests written before invites existed; treat as app_check. */
+  credential?: Credential;
   status: ReportStatus;
 }
 
