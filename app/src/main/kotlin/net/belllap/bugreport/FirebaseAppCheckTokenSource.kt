@@ -1,12 +1,12 @@
 package net.belllap.bugreport
 
 import android.content.Context
-import android.util.Log
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
 import kotlinx.coroutines.suspendCancellableCoroutine
+import timber.log.Timber
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -34,7 +34,7 @@ class FirebaseAppCheckTokenSource(private val context: Context, private val apiK
             appCheck.getAppCheckToken(false)
                 .addOnSuccessListener { cont.resume(it.token) }
                 .addOnFailureListener {
-                    Log.w(TAG, "App Check token failed", it)
+                    Timber.w(it, "App Check token failed")
                     cont.resumeWithException(
                         AppCheckUnavailableException("App Check token failed: ${it.message}", it),
                     )
@@ -45,7 +45,6 @@ class FirebaseAppCheckTokenSource(private val context: Context, private val apiK
     }
 
     private companion object {
-        const val TAG = "BellLapAppCheck"
         const val APP_NAME = "belllap-reports"
         const val PROJECT_NUMBER = "611005785266"
         const val APP_ID = "1:611005785266:android:e0c5e11a28e61091ee15ab"
