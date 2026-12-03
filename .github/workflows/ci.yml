@@ -66,7 +66,7 @@ jobs:
           detailed_summary: true
 
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: tier1-reports
           path: |
@@ -75,7 +75,7 @@ jobs:
             **/build/test-results/
           if-no-files-found: ignore
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: app-debug-apk
           path: app/build/outputs/apk/debug/*.apk
@@ -167,7 +167,7 @@ jobs:
           script: bash scripts/ci/emulator-e2e.sh
 
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: tier2-evidence
           path: |
