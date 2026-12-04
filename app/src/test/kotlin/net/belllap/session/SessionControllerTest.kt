@@ -36,6 +36,9 @@ import net.belllap.core.statemachine.State
 import net.belllap.testing.fixtures.Fixtures
 import net.belllap.testing.fixtures.SceneRenderer
 import net.belllap.testing.fixtures.SceneSpec
+import net.belllap.vision.core.Frame
+import net.belllap.vision.flag.FlagBox
+import net.belllap.vision.flag.FlagResult
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -43,6 +46,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SessionControllerTest {
@@ -52,6 +59,7 @@ class SessionControllerTest {
     private var clockMs = 0L
     private var opened = 0
     private val beeps = FakeBeepSink()
+    private val flagLog = Collections.synchronizedList(ArrayList<String>())
 
     private val log = object : SessionLog {
         override fun transition(from: State, to: State, trigger: String) {
@@ -61,12 +69,22 @@ class SessionControllerTest {
         override fun bell(trace: BellTrace) {
             traces += trace
         }
+
+        override fun flagDetector(name: String) {
+            flagLog += "detector $name"
+        }
+
+        override fun flag(event: Event, result: FlagResult, ptsNs: Long) {
+            flagLog += "$event at $ptsNs: ${result.box} ${result.topScore}"
+        }
     }
 
     private fun controller(
         audio: AudioSource,
         scope: CoroutineScope = this.scope,
         nowMs: () -> Long = { clockMs },
+        flag: () -> LiveFlagDetector = { NO_FLAG },
+        flagExecutor: Executor = Executor { it.run() },
     ) = SessionController(
         scope = scope,
         nowMs = nowMs,
@@ -81,6 +99,8 @@ class SessionControllerTest {
         device = SidecarDevice("Acme", "Phone", 36),
         appVersion = "9.9",
         eventLabel = { "2026-11-28" },
+        flagDetector = flag,
+        flagExecutor = flagExecutor,
     )
 
     /** In-memory recorder: PTS is set by the test, and sidecars written by stop() become existing names. */
@@ -294,8 +314,17 @@ class SessionControllerTest {
     }
 
     /** An ARMED controller on virtual time: Standby, Bell now, then the arm delay elapses. */
-    private suspend fun kotlinx.coroutines.test.TestScope.armed(): SessionController {
-        val c = controller(silence, scope = backgroundScope, nowMs = { testScheduler.currentTime })
+    private suspend fun kotlinx.coroutines.test.TestScope.armed(
+        flag: () -> LiveFlagDetector = { NO_FLAG },
+        flagExecutor: Executor = Executor { it.run() },
+    ): SessionController {
+        val c = controller(
+            silence,
+            scope = backgroundScope,
+            nowMs = { testScheduler.currentTime },
+            flag = flag,
+            flagExecutor = flagExecutor,
+        )
         c.updateSettings(CaptureSettings(bellAutomation = false))
         c.standby()
         c.bellNow()
@@ -423,9 +452,167 @@ class SessionControllerTest {
         assertEquals(0, crossingBeeps())
     }
 
+    /** A blank frame at [i] times 33 ms: the fake flag detectors below only look at the PTS. */
+    private fun frame(i: Int) = Frame(i * FRAME_NS, 4, 4, 4, ByteArray(16))
+
+    private val flagBox = FlagBox(10, 20, 30, 40)
+
+    /** A flag detector that sees the flag while [out] holds, and counts the frames it is given. */
+    private inner class FakeFlag(var out: Boolean = false) {
+        var frames = 0
+        var made = 0
+
+        fun make() = LiveFlagDetector("fake") {
+            frames++
+            FlagResult(out, flagBox.takeIf { out }, null, if (out) 0.9f else 0.1f)
+        }.also { made++ }
+    }
+
+    @Test
+    fun aFlagSeenWhileArmedStartsTheRecordingAndItsLossIsTracked() = runTest {
+        val flag = FakeFlag()
+        val c = armed(flag = flag::make)
+        c.onFrame(frame(1))
+        assertEquals(State.Armed, c.state.value)
+        flag.out = true
+        sink.pts = 2_000L
+        c.onFrame(frame(2))
+        assertEquals("no finish line needed", State.Acquisition(flagVisible = true), c.state.value)
+        assertEquals(listOf("start"), sink.calls.map { it.substringBefore(':') })
+        assertTrue(transitions.last(), transitions.last().endsWith("(flag:FlagSeen)"))
+        flag.out = false
+        sink.pts = 3_000L
+        c.onFrame(frame(3))
+        assertEquals(State.Acquisition(flagVisible = false), c.state.value)
+        assertTrue(transitions.last(), transitions.last().endsWith("(flag:FlagLost)"))
+        sink.pts = 4_000L
+        c.stop()
+        assertEquals(listOf(FlagInterval(2_000, 3_000)), sink.sidecars.single().flagIntervals)
+        assertEquals(
+            listOf(
+                "detector fake",
+                "FlagSeen at ${2 * FRAME_NS}: $flagBox 0.9",
+                "FlagLost at ${3 * FRAME_NS}: null 0.1",
+            ),
+            flagLog,
+        )
+    }
+
+    @Test
+    fun theFlagIsNotLookedForBeforeArmed() = runTest {
+        val flag = FakeFlag(out = true)
+        val c = controller(
+            silence,
+            scope = backgroundScope,
+            nowMs = { testScheduler.currentTime },
+            flag = flag::make,
+        )
+        c.updateSettings(CaptureSettings(bellAutomation = false))
+        c.onFrame(frame(1))
+        c.standby()
+        c.onFrame(frame(2))
+        c.bellNow()
+        c.onFrame(frame(3))
+        assertEquals(State.Arming, c.state.value)
+        assertEquals(0, flag.frames)
+        advanceTimeBy(ARM_DELAY_MS)
+        runCurrent()
+        assertEquals(State.Armed, c.state.value)
+        c.onFrame(frame(4))
+        assertEquals(State.Acquisition(flagVisible = true), c.state.value)
+        assertEquals(1, flag.frames)
+    }
+
+    @Test
+    fun aStopWhileTheFlagIsStillOutWaitsForTheNextFlag() = runTest {
+        val flag = FakeFlag(out = true)
+        val c = armed(flag = flag::make)
+        c.onFrame(frame(1))
+        c.stop()
+        c.onFrame(frame(2))
+        assertEquals("the same flag does not restart the recording", State.Armed, c.state.value)
+        flag.out = false
+        c.onFrame(frame(3))
+        flag.out = true
+        c.onFrame(frame(4))
+        assertEquals(State.Acquisition(flagVisible = true), c.state.value)
+        assertEquals(listOf("start", "stop", "start"), sink.calls.map { it.substringBefore(':') })
+        assertEquals("one detector for the whole armed session", 1, flag.made)
+    }
+
+    @Test
+    fun recordNowWithTheFlagOutCountsItAsSeen() = runTest {
+        val flag = FakeFlag(out = true)
+        val c = armed(flag = flag::make)
+        c.onFrame(frame(1))
+        c.stop()
+        c.recordNow()
+        assertEquals(State.Acquisition(flagVisible = false), c.state.value)
+        c.onFrame(frame(2))
+        assertEquals("the absence timer must not run while the flag is out", State.Acquisition(true), c.state.value)
+    }
+
+    @Test
+    fun eachArmedSessionGetsAFreshDetectorAndAnEndedOneCannotDispatch() = runTest {
+        val flag = FakeFlag(out = true)
+        val queued = ArrayDeque<Runnable>()
+        val c = armed(flag = flag::make, flagExecutor = { queued += it })
+        c.onFrame(frame(1))
+        queued.removeFirst().run()
+        assertEquals(State.Acquisition(flagVisible = true), c.state.value)
+        c.onFrame(frame(2))
+        c.stop()
+        c.stop()
+        assertEquals(State.Setup, c.state.value)
+        queued.removeFirst().run()
+        assertEquals("a frame of an ended session changes nothing", State.Setup, c.state.value)
+        c.standby()
+        c.bellNow()
+        advanceTimeBy(ARM_DELAY_MS)
+        runCurrent()
+        c.onFrame(frame(3))
+        queued.removeFirst().run()
+        assertEquals(State.Acquisition(flagVisible = true), c.state.value)
+        assertEquals(2, flag.made)
+        assertEquals(listOf("detector fake", "detector fake"), flagLog.filter { it.startsWith("detector") })
+        assertTrue(queued.isEmpty())
+    }
+
+    @Test
+    fun aSlowFlagDetectorNeitherHoldsUpCrossingsNorQueuesFrames() = runTest {
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val seen = Collections.synchronizedList(ArrayList<Long>())
+        val worker = Executors.newSingleThreadExecutor()
+        val slow = LiveFlagDetector("slow") {
+            seen += it.ptsNs
+            started.countDown()
+            release.await(LATCH_S, TimeUnit.SECONDS)
+            FlagResult(false, null, null)
+        }
+        val c = armed(flag = { slow }, flagExecutor = worker)
+        c.updateSettings(sceneSettings())
+        val frames = riders.frames!!
+        val start = 25 // as in the crossing test above: the slit-scan background warms up before the recording
+        c.onFrame(frames.first())
+        assertTrue(started.await(LATCH_S, TimeUnit.SECONDS))
+        frames.subList(1, start).forEach(c::onFrame)
+        c.recordNow()
+        frames.drop(start).forEach(c::onFrame)
+        assertEquals("crossings beep while the flag model is busy", riders.labels.crossings.size, crossingBeeps())
+        release.countDown()
+        worker.shutdown()
+        assertTrue(worker.awaitTermination(LATCH_S, TimeUnit.SECONDS))
+        val newest = listOf(frames.first(), frames.last()).map { it.ptsNs }
+        assertEquals("the busy detector gets only the newest frame", newest, seen)
+    }
+
     private companion object {
         const val NS_PER_US = 1000L
         const val FLAG_ABSENT_MS = 15_000L
         const val ARM_DELAY_MS = 10_000L
+        const val FRAME_NS = 33_000_000L
+        const val LATCH_S = 5L
+        val NO_FLAG = LiveFlagDetector("none") { FlagResult(false, null, null) }
     }
 }

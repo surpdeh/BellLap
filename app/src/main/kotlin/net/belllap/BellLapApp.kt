@@ -40,11 +40,16 @@ import net.belllap.core.service.SessionHostProvider
 import net.belllap.session.CrossingRefinement
 import net.belllap.session.EventLogSessionLog
 import net.belllap.session.HeadlessCamera
+import net.belllap.session.LiveFlagDetector
 import net.belllap.session.SessionController
 import net.belllap.settings.SettingsRepository
+import net.belllap.vision.android.LiteRtFlagBoxModel
+import net.belllap.vision.flag.ChequeredFlagDetector
+import net.belllap.vision.flag.MlFlagDetector
 import timber.log.Timber
 import java.io.File
 import java.time.LocalDate
+import java.util.concurrent.Executors
 
 class BellLapApp : Application(), SessionHostProvider {
     lateinit var eventLog: EventLog
@@ -57,6 +62,16 @@ class BellLapApp : Application(), SessionHostProvider {
 
     /** Stage 1 of the bell cascade, loaded once (it maps a 4 MB model). Shared by the session and Replay. */
     val bellClassifier: BellClassifier by lazy { YamnetBellClassifier.loadOrFallback(this) }
+
+    /** The F35 flag model, loaded once on the flag thread when the first armed session starts; null without one. */
+    private val flagModel: LiteRtFlagBoxModel? by lazy { LiteRtFlagBoxModel.loadOrNull(this) }
+
+    /** The model with its tile-test confirmer when this build has the model, else the F16 texture detector. */
+    private fun newFlagDetector(): LiveFlagDetector {
+        val model = flagModel ?: return LiveFlagDetector("texture (F16)", ChequeredFlagDetector()::accept)
+        val name = "ml (${LiteRtFlagBoxModel.MODEL_ASSET}, ${model.tensors.width}x${model.tensors.height})"
+        return LiveFlagDetector(name, MlFlagDetector(model)::accept)
+    }
 
     val bugReports: BugReports by lazy {
         val credential = ReportCredential.of(BuildConfig.FIREBASE_API_KEY, BuildConfig.INVITE_TOKEN)
@@ -119,6 +134,8 @@ class BellLapApp : Application(), SessionHostProvider {
             device = SidecarDevice(Build.MANUFACTURER, Build.MODEL, Build.VERSION.SDK_INT),
             appVersion = BuildConfig.VERSION_NAME,
             eventLabel = { LocalDate.now().toString() },
+            flagDetector = ::newFlagDetector,
+            flagExecutor = Executors.newSingleThreadExecutor { Thread(it, "flag-detector") },
             audioDispatcher = Dispatchers.IO,
             screenOn = { getSystemService(PowerManager::class.java).isInteractive },
             onSelfTestVerdict = ::saveSelfTestVerdict,
