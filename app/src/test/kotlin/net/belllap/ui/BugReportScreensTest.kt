@@ -175,7 +175,7 @@ class BugReportScreensTest {
         composeRule.onNodeWithTag(TestTags.STATUS_DISCARD_PREFIX + "b").performClick()
         assertEquals("b", retried)
         assertEquals("b", discarded)
-        assertTrue(row.detail.contains("retry when the network is back"))
+        assertEquals("Could not send yet (no network). It will retry automatically.", row.detail)
         composeRule.onNodeWithTag(
             TestTags.STATUS_SCREEN,
         ).captureRoboImage("src/test/screenshots/bugreport_status_failed_offline.png")
