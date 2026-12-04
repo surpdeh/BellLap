@@ -32,6 +32,7 @@ include(
     ":audio:android",
     ":vision:core",
     ":vision:flag",
+    ":vision:android",
     ":vision:finishline",
     ":capture",
     ":review",

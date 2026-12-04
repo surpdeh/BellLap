@@ -39,7 +39,11 @@ import net.belllap.core.statemachine.cueOrNull
 import net.belllap.vision.core.Frame
 import net.belllap.vision.finishline.SlitScanCrossingDetector
 import net.belllap.vision.finishline.toSidecar
+import net.belllap.vision.flag.FlagResult
+import timber.log.Timber
 import java.util.UUID
+import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.cancellation.CancellationException
 
 /** What the bell listener is doing, for the STANDBY screen. */
@@ -56,7 +60,16 @@ interface SessionLog {
     fun transition(from: State, to: State, trigger: String)
 
     fun bell(trace: BellTrace)
+
+    /** The flag detector an armed session runs (the F35 model or the F16 texture fallback), once per session. */
+    fun flagDetector(name: String)
+
+    /** A FlagSeen or FlagLost the session dispatched, with the verdict and frame PTS behind it. */
+    fun flag(event: Event, result: FlagResult, ptsNs: Long)
 }
+
+/** One armed session's flag detector: [name] for the log, [accept] for each camera frame in PTS order. */
+class LiveFlagDetector(val name: String, val accept: (Frame) -> FlagResult)
 
 /**
  * Owns the [SessionMachine] while the activity is on screen and runs the bell cascade in STANDBY (F14).
@@ -72,6 +85,11 @@ interface SessionLog {
  * slit-scan detector while the camera is needed, so its background is warm when ACQUISITION starts; only in
  * ACQUISITION does a crossing beep and go to the sidecar. [eventLabel] names the day's acquisitions ("<label>
  * Finish N"); it is a label, not a time base.
+ *
+ * Flag (F16/F35): in ARMED and ACQUISITION each frame is also handed to the session's flag detector on
+ * [flagExecutor], newest frame only, so a slow model never holds up the camera thread or the crossing detector. A
+ * fresh detector is made by [flagDetector] (on the executor, so it may load a model) for each armed session and kept
+ * through its acquisitions. In ARMED a rising edge is FlagSeen; in ACQUISITION the machine follows the detector.
  */
 @Suppress("TooManyFunctions")
 class SessionController(
@@ -85,6 +103,10 @@ class SessionController(
     private val device: SidecarDevice,
     private val appVersion: String,
     private val eventLabel: () -> String,
+    /** Makes each armed session's flag detector. Called on [flagExecutor]. */
+    private val flagDetector: () -> LiveFlagDetector,
+    /** Runs the flag detector off the camera thread, one task at a time (a single thread in the app). */
+    private val flagExecutor: Executor,
     private val audioDispatcher: CoroutineDispatcher = Dispatchers.Default,
     /** Whether the screen is on and interactive; the F33 self-test needs it off when the simulated bell fires. */
     private val screenOn: () -> Boolean = { true },
@@ -105,6 +127,7 @@ class SessionController(
     private val mutableSelfTest = MutableStateFlow<SelfTestStatus>(SelfTestStatus.Idle)
     private var crossings: SlitScanCrossingDetector? = null
     private var crossingLine: FinishLine? = null
+    private var flagWorker: FlagWorker? = null
     private val mutableNotice = MutableStateFlow<String?>(null)
 
     /** The alert-stream level for cues: the custom percent, or 100 (maximum) by default. */
@@ -207,6 +230,7 @@ class SessionController(
             }
         }
         trackFlag()
+        syncFlag()
         // Sync the listener first, so anyone who sees the new state also sees the listener status that goes with it.
         syncListener()
         mutableState.value = machine.state
@@ -236,6 +260,7 @@ class SessionController(
      */
     @Synchronized
     fun onFrame(frame: Frame) {
+        flagWorker?.offer(frame)
         val line = settings.finishLine
         if (!cameraNeeded(machine.state) || line == null) {
             crossings = null
@@ -251,6 +276,85 @@ class SessionController(
         found.forEach { c ->
             active?.let { it.crossings += c.toSidecar(it.firstFramePtsUs, it.settings.fps.value, CrossingSource.LIVE) }
             dispatch(Event.CrossingDetected, "crossing")
+        }
+    }
+
+    /** A flag detector runs from ARMED until the session leaves ARMED and ACQUISITION; each run gets a fresh one. */
+    private fun syncFlag() {
+        val inner = innerState()
+        val want = inner == State.Armed || inner is State.Acquisition
+        if (want && flagWorker == null) {
+            flagWorker = FlagWorker()
+        } else if (!want) {
+            flagWorker?.stop()
+            flagWorker = null
+        }
+    }
+
+    /**
+     * Acts on one verdict of [worker]'s detector, unless its session has ended. ARMED starts on a rising edge only,
+     * so a Stop while the flag is still out does not restart the recording; in ACQUISITION the machine takes the
+     * detector's visibility, so a manual start with the flag out does not run the absence timer.
+     */
+    @Synchronized
+    private fun onFlagResult(worker: FlagWorker, result: FlagResult, ptsNs: Long) {
+        if (worker !== flagWorker) return
+        val rose = result.visible && !worker.visible
+        worker.visible = result.visible
+        val event = when (val s = innerState()) {
+            State.Armed -> Event.FlagSeen.takeIf { rose }
+            is State.Acquisition -> when {
+                result.visible && !s.flagVisible -> Event.FlagSeen
+                !result.visible && s.flagVisible -> Event.FlagLost
+                else -> null
+            }
+            else -> null
+        } ?: return
+        log.flag(event, result, ptsNs)
+        dispatch(event, "flag")
+    }
+
+    /**
+     * Runs one armed session's flag detector on [flagExecutor], always on the newest frame: a frame that arrives
+     * while the detector is busy replaces the one waiting, so the camera thread never blocks and frames never pile
+     * up. At most one task is queued at a time.
+     */
+    private inner class FlagWorker {
+        private val pending = AtomicReference<Frame?>(null)
+
+        @Volatile private var stopped = false
+
+        /** Only touched on the executor. */
+        private var detector: LiveFlagDetector? = null
+
+        /** The detector's latest visibility. Guarded by the controller's lock. */
+        var visible = false
+
+        fun offer(frame: Frame) {
+            if (pending.getAndSet(frame) == null) flagExecutor.execute(::runLatest)
+        }
+
+        fun stop() {
+            stopped = true
+            pending.set(null)
+        }
+
+        private fun runLatest() {
+            val frame = pending.getAndSet(null) ?: return
+            if (stopped) return
+            try {
+                val d = detector ?: flagDetector().also {
+                    detector = it
+                    log.flagDetector(it.name)
+                }
+                onFlagResult(this, d.accept(frame), frame.ptsNs)
+            } catch (
+                @Suppress("TooGenericExceptionCaught") e: Exception,
+            ) {
+                // Never take the app down from a worker thread; Record now still works without a flag detector.
+                Timber.e(e, "The flag detector failed; no flag detection for the rest of this armed session")
+                stop()
+            }
         }
     }
 

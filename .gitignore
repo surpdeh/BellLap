@@ -24,3 +24,5 @@ backend/worker/node_modules/
 .wrangler/
 # Flag detector training (ml/flag): outputs go to ml/flag/build/, covered by build/ above
 __pycache__/
+# F35 flag model: fetched from the private bucket by scripts/flag/fetch-model.sh, never committed
+vision/android/model/

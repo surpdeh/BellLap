@@ -62,7 +62,7 @@ data class MlFlagConfig(
 class MlFlagDetector(private val model: FlagBoxModel, private val config: MlFlagConfig = MlFlagConfig()) {
     private val hysteresis = Hysteresis(config.onNs, config.onGapNs, config.offNs)
     private var lastRunNs = Long.MIN_VALUE
-    private var held = Verdict(null, null)
+    private var held = Verdict(null, null, null)
 
     fun accept(frame: Frame): FlagResult {
         if (isDue(frame.ptsNs)) {
@@ -70,14 +70,14 @@ class MlFlagDetector(private val model: FlagBoxModel, private val config: MlFlag
             lastRunNs = frame.ptsNs
         }
         val visible = hysteresis.update(held.box != null, frame.ptsNs)
-        return FlagResult(visible, held.box, held.textureBox)
+        return FlagResult(visible, held.box, held.textureBox, held.topScore)
     }
 
     /** First frame, a PTS that went backwards (a new replay), or [MlFlagConfig.modelIntervalNs] since the last run. */
     private fun isDue(ptsNs: Long): Boolean =
         lastRunNs == Long.MIN_VALUE || ptsNs < lastRunNs || ptsNs - lastRunNs >= config.modelIntervalNs
 
-    private class Verdict(val box: FlagBox?, val textureBox: FlagBox?)
+    private class Verdict(val box: FlagBox?, val textureBox: FlagBox?, val topScore: Float?)
 
     private fun judge(frame: Frame, detections: List<ScoredBox>): Verdict {
         var box: FlagBox? = null
@@ -90,7 +90,7 @@ class MlFlagDetector(private val model: FlagBoxModel, private val config: MlFlag
             if (box == null && candidate) box = d.box
             if (box != null && texture != null) break
         }
-        return Verdict(box, texture)
+        return Verdict(box, texture, detections.maxOfOrNull { it.score })
     }
 
     /** The F16 tile test on the padded crop of [box]: at least [MlFlagConfig.confirmMinTiles] chequered tiles. */
