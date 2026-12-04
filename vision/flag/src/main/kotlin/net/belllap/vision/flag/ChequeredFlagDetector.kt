@@ -15,11 +15,7 @@ class ChequeredFlagDetector(private val config: FlagConfig = FlagConfig()) {
     private var prevW = 0
     private var prevH = 0
     private var lastMotionNs = LongArray(0)
-
-    private var candidateSinceNs = NONE
-    private var lastCandidateNs = NONE
-    private var lostSinceNs = NONE
-    private var visible = false
+    private val hysteresis = Hysteresis(config.onNs, config.onGapNs, config.offNs)
 
     fun accept(frame: Frame): FlagResult {
         val img = Img.of(frame, config.analysisWidth)
@@ -44,7 +40,7 @@ class ChequeredFlagDetector(private val config: FlagConfig = FlagConfig()) {
         val textureBox = largest(chequered, grid, img, scale)
         val both = BooleanArray(grid.size) { chequered[it] && moving[it] }
         val flagBox = largest(both, grid, img, scale)
-        update(flagBox != null, frame.ptsNs)
+        val visible = hysteresis.update(flagBox != null, frame.ptsNs)
         return FlagResult(visible, flagBox, textureBox)
     }
 
@@ -52,25 +48,7 @@ class ChequeredFlagDetector(private val config: FlagConfig = FlagConfig()) {
         img.movedShare(last, x0, y0, config.tile, config.motionDelta) >= config.motionShare
 
     private fun isChequered(img: Img, x0: Int, y0: Int): Boolean =
-        img.hasCorner(x0, y0, config.tile, config.cornerRadii, config.cornerContrast) &&
-            img.isBimodal(x0, y0, config.tile, config.cornerContrast, config.bimodalShare)
-
-    private fun update(candidate: Boolean, ptsNs: Long) {
-        if (candidate) {
-            if (candidateSinceNs == NONE || ptsNs - lastCandidateNs > config.onGapNs) candidateSinceNs = ptsNs
-            lastCandidateNs = ptsNs
-            lostSinceNs = NONE
-            if (!visible && ptsNs - candidateSinceNs >= config.onNs) visible = true
-        } else if (visible) {
-            if (lostSinceNs == NONE) lostSinceNs = ptsNs
-            if (ptsNs - lostSinceNs >= config.offNs) {
-                visible = false
-                candidateSinceNs = NONE
-            }
-        } else if (candidateSinceNs != NONE && ptsNs - lastCandidateNs > config.onGapNs) {
-            candidateSinceNs = NONE
-        }
-    }
+        img.isChequered(x0, y0, config.tile, config.cornerRadii, config.cornerContrast, config.bimodalShare)
 
     private class Region(val left: Int, val top: Int, val right: Int, val bottom: Int) {
         fun holds(x: Int, y: Int, size: Int) = x >= left && y >= top && x + size <= right && y + size <= bottom
@@ -132,9 +110,5 @@ class ChequeredFlagDetector(private val config: FlagConfig = FlagConfig()) {
         val xs = maxOf(0, cx - config.joinTiles)..minOf(grid.tx - 1, cx + config.joinTiles)
         val ys = maxOf(0, cy - config.joinTiles)..minOf(grid.ty - 1, cy + config.joinTiles)
         return ys.flatMap { y -> xs.map { x -> y * grid.tx + x } }
-    }
-
-    private companion object {
-        const val NONE = Long.MIN_VALUE
     }
 }
