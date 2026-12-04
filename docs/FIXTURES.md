@@ -96,3 +96,20 @@ Findings on first replay (report only, not gating):
 - **Crossings:** timing is good (`recall` 1.0, max error 1 frame), but the detector over-counts badly (`precision` 0.10, refined 0.14). Riders near the camera are huge, and their legs, wheels and arms each reach the line strip separately.
 - **Label accuracy:** the camera is not on the line. For near riders the wheel's contact with the road is below the frame, so crossings 27, 78 and 80 are extrapolated (±2 frames). Crossing 87 is seen directly (±1).
 - **Not used:** A-grade source 200-404. The camera pans about 65 px, and band stabilisation lets the line wander 30-40 px through parallax. `--track-line` follows yellow paint and loses this white line. That part holds a mid-road crossing at source 258 and far riders at 326-350, so a white-line tracker would add them. From 340 the camera tilts down to the road.
+
+### `bell_close_fr107`: hand bell rung 1 to 2 m from the phone (issue #107)
+
+The `bell.wav` from field report `a1634251`, a Samsung SM-S908E on app 0.1.1-rc5. The reporter consented to its use as a fixture. The clip is 6.85 s of 16 kHz mono. The first 3.3 s holds voiced sound with harmonics near 150 Hz, which is probably speech. The bell starts at 3.35 s and rings to the end of the clip, struck about 18 times. Its partials are near 2.5, 4.3, 5.85 and 7.6 kHz. The phone was close, so the input reaches full scale: 10 samples clip, at 3.871 s and 6.135 to 6.141 s.
+
+The fixture is the whole recording, unchanged. Strike times are by spectral flux in the 2 to 8 kHz band and are good to about 20 ms. One episode starts at 3.35 s. Rebuild it from the report's `bell.wav`:
+
+```bash
+scripts/fixtures/clip-bell.sh bell.wav 0 6.85 bell_close_fr107 3.35 3.515 3.685 3.86 4.06 4.195 4.365 4.52 4.965 5.27 5.585 5.74 5.86 6.13 6.285 6.40 6.565 6.685
+```
+
+Findings on first replay (report only, not gating):
+
+- **Stage 0** finds 7 candidates. The first is at 3.55 s, so it misses the quieter first strike at 3.35 s.
+- **YAMNet** scores the two windows it sees 0.059 and 0.082, well under the hit threshold. A close, loud bell with clipping does not look like YAMNet's bell classes.
+- **Detection** still happens, through the `STRIKE_TRAIN` path at 4.784 s, a latency of 1.43 s. Recall is 1.0, with no false alarms in the speech before the bell. With stage 1 off, the classifier path fires at 4.716 s.
+- The on-device trace in the same report shows the same miss: stage 0 scored 21.0, then `bell.stage1` scored 0.0, and the operator pressed **Bell now** by hand 9 s later.
