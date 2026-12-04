@@ -53,6 +53,7 @@ data class FlagConfig(
 
 /**
  * One frame's verdict. [box] is the flag (texture and motion), null if none. [textureBox] is the largest
- * chequered area regardless of motion, so a still banner shows up here but never in [box].
+ * chequered area regardless of motion, so a still banner shows up here but never in [box]. [topScore] is the best
+ * box score, at any score, of a learned model's latest run ([MlFlagDetector]), for logs; null without a model or box.
  */
-data class FlagResult(val visible: Boolean, val box: FlagBox?, val textureBox: FlagBox?)
+data class FlagResult(val visible: Boolean, val box: FlagBox?, val textureBox: FlagBox?, val topScore: Float? = null)

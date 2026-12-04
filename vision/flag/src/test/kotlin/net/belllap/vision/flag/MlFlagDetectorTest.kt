@@ -67,6 +67,16 @@ class MlFlagDetectorTest {
     }
 
     @Test
+    fun theTopScoreOfTheLatestRunIsReportedEvenBelowTheThresholds() {
+        var calls = 0
+        val weak = listOf(ScoredBox(FlagBox(1, 1, 4, 4), 0.1f), ScoredBox(FlagBox(2, 2, 4, 4), 0.2f))
+        val model = FlagBoxModel { if (calls++ == 0) weak else emptyList() }
+        val r = run(model, blank(8))
+        assertEquals(listOf(0.2f, 0.2f, 0.2f, 0.2f, null, null, null, null), r.map { it.second.topScore })
+        assertTrue(r.none { it.second.box != null })
+    }
+
+    @Test
     fun anUnsureBoxNeedsTheTextureUnlessConfirmIsOff() {
         val unsure = always(ScoredBox(FlagBox(10, 10, 30, 20), 0.4f))
         assertTrue(run(unsure, blank(60)).none { it.second.visible || it.second.box != null })
