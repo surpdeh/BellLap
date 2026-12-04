@@ -30,7 +30,7 @@ class ReportQueue(
     private val items = MutableStateFlow(store.load())
     private val progressByReport = MutableStateFlow<Map<String, UploadProgress>>(emptyMap())
     private val uploader = ReportUploader(api, tokens, store, nowMs, policy) { id, p ->
-        progressByReport.update { it + (id to p) }
+        progressByReport.update { if (p == null) it - id else it + (id to p) }
     }
 
     val reports: StateFlow<List<QueuedReport>> = items

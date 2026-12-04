@@ -90,7 +90,7 @@ fun reportRow(report: QueuedReport, progress: UploadProgress?): ReportRowUi {
             report.localId,
             title,
             ReportStatus.FAILED,
-            "Could not send yet (${state.message}). It will retry when the network is back.",
+            "Could not send yet (${state.message}). It will retry automatically.",
             canRetry = true,
         )
         state is ReportState.Failed -> ReportRowUi(

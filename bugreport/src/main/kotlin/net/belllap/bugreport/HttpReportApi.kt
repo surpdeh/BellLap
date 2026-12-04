@@ -101,7 +101,10 @@ class HttpReportApi(private val baseUrl: String, private val inviteToken: String
                 }
                 val status = conn.responseCode
                 if (status !in HTTP_OK until HTTP_MULTIPLE) {
-                    throw ApiException(status, "put_failed", "Upload of ${target.name} was refused ($status)")
+                    val body = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    val code = STORAGE_CODE.find(body)?.groupValues?.get(1)
+                    val detail = code?.let { " $it" }.orEmpty()
+                    throw ApiException(status, code, "Upload of ${target.name} was refused ($status$detail)")
                 }
             } finally {
                 conn.disconnect()
@@ -156,6 +159,7 @@ class HttpReportApi(private val baseUrl: String, private val inviteToken: String
 
     private companion object {
         val JSON = Json { ignoreUnknownKeys = true }
+        val STORAGE_CODE = Regex("<Code>([A-Za-z]+)</Code>")
         const val LENGTH = "Content-Length"
         const val TIMEOUT_MS = 30_000
         const val BUFFER = 64 * 1024

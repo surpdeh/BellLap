@@ -53,7 +53,8 @@ class ReportUploader(
     private val store: ReportStore,
     private val nowMs: () -> Long,
     private val policy: RetryPolicy = RetryPolicy(),
-    private val onProgress: (localId: String, UploadProgress) -> Unit = { _, _ -> },
+    /** Null once the PUT ends, so no stale progress shows while the uploader waits. */
+    private val onProgress: (localId: String, UploadProgress?) -> Unit = { _, _ -> },
 ) {
     suspend fun run(initial: QueuedReport): QueuedReport {
         val failure = initial.state as? ReportState.Failed
@@ -143,7 +144,10 @@ class ReportUploader(
                 api.put(target, file) { onProgress(report.localId, UploadProgress(target.name, it, total)) }
                 Outcome.Progressed(report.copy(state = state.copy(uploaded = state.uploaded + target.name)))
             } catch (e: ApiException) {
-                Outcome.Retry(RetryReason.REJECTED, report.copy(state = ReportState.Pending), e.message.orEmpty())
+                // Same URL again: a fresh report per refusal only orphans the last one. Expiry still re-creates.
+                Outcome.Retry(RetryReason.REJECTED, report, e.message.orEmpty())
+            } finally {
+                onProgress(report.localId, null)
             }
         }
     }

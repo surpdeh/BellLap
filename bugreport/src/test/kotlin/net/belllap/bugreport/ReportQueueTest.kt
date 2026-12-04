@@ -143,6 +143,41 @@ class ReportQueueTest {
     }
 
     @Test
+    fun refusedUploadRetriesTheSameReportInsteadOfCreatingAnother() = runTest {
+        val q = queue()
+        enqueue(q, draft("a.zip"))
+        fake.failNext(Endpoint.PUT, 403, SIGNATURE_MISMATCH)
+
+        assertEquals(ProcessResult.DONE, q.process())
+
+        assertEquals(1, fake.requests.count { it == "POST /v1/reports" })
+        assertEquals(2, puts().size)
+        assertEquals(1, fake.issues.size)
+    }
+
+    @Test
+    fun refusedUploadReportsTheStorageErrorCodeAndClearsItsProgress() = runTest {
+        val progressWhileWaiting = mutableListOf<Map<String, UploadProgress>>()
+        lateinit var q: ReportQueue
+        q = ReportQueue(
+            ReportStore(root),
+            HttpReportApi(fake.baseUrl),
+            { token.token() },
+            { now },
+            RetryPolicy(maxRetries = 1) { progressWhileWaiting += q.progress.value },
+        )
+        enqueue(q, draft("a.zip"))
+        fake.failNext(Endpoint.PUT, 403, SIGNATURE_MISMATCH)
+        fake.failNext(Endpoint.PUT, 403, SIGNATURE_MISMATCH)
+
+        assertEquals(ProcessResult.RETRY_LATER, q.process())
+
+        val failed = q.reports.value.single().state as ReportState.Failed
+        assertEquals("Upload of a.zip was refused (403 SignatureDoesNotMatch)", failed.message)
+        assertEquals(listOf(emptyMap<String, UploadProgress>()), progressWhileWaiting)
+    }
+
+    @Test
     fun uploadsMissingReuploadsTheNamedFilesOnly() = runTest {
         val q = queue()
         enqueue(q, draft("a.zip", "b.zip"))
@@ -303,5 +338,10 @@ class ReportQueueTest {
         assertTrue(q.reports.value.isEmpty())
         assertFalse(ReportStore(root).dir(queued.localId).exists())
         assertTrue(ReportStore(root).load().isEmpty())
+    }
+
+    private companion object {
+        const val SIGNATURE_MISMATCH = """<?xml version="1.0" encoding="UTF-8"?>""" +
+            "<Error><Code>SignatureDoesNotMatch</Code><Message>The signature does not match.</Message></Error>"
     }
 }
