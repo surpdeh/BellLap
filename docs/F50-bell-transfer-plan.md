@@ -29,12 +29,12 @@ The scripts are in the session scratchpad and not committed. PR 1 and PR 3 rebui
 
 | PR | Issue | Change | Depends on | Review gated |
 | --- | --- | --- | --- | --- |
-| 1 | F50a | Two-output YAMNet and embedding dumps in the harness | trunk | no |
-| 2 | F50b | Bell training dataset generator | 1 | no |
-| 3 | F50c | Train the head, score it against base YAMNet, publish it | 2 | yes, the operator signs off the score report |
-| 4 | F50d | Pure Kotlin `BellHead` and head replay in the harness | 1 | no |
-| 5 | F50e | Ship the head in the app and run it in CI | 3, 4 | yes, it changes live detection |
-| none | F50f | Collect real race ambience and more bell recordings | none | not a PR |
+| 1 | [F50a](https://github.com/surpdeh/belllap/issues/111) | Two-output YAMNet and embedding dumps in the harness | trunk | no |
+| 2 | [F50b](https://github.com/surpdeh/belllap/issues/112) | Bell training dataset generator | 1 | no |
+| 3 | [F50c](https://github.com/surpdeh/belllap/issues/113) | Train the head, score it against base YAMNet, publish it | 2 | yes, the operator signs off the score report |
+| 4 | [F50d](https://github.com/surpdeh/belllap/issues/114) | Pure Kotlin `BellHead` and head replay in the harness | 1 | no |
+| 5 | [F50e](https://github.com/surpdeh/belllap/issues/115) | Ship the head in the app and run it in CI | 3, 4 | yes, it changes live detection |
+| none | [F50f](https://github.com/surpdeh/belllap/issues/116) | Collect real race ambience and more bell recordings | none | not a PR |
 
 Dependency graph:
 
