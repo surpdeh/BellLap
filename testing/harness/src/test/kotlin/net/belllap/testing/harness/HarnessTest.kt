@@ -89,6 +89,19 @@ class HarnessTest {
     }
 
     @Test
+    fun precomputedScoresIgnoreTheEmbeddingsOfTheTwoOutputModel() {
+        val w = FloatArray(15_600) { (it % 5) / 10f }
+        val key = Stage1.windowKey(w)
+        val file = kotlin.io.path.createTempFile(suffix = ".json").toFile()
+        file.writeText(
+            """{"labels": ["Speech", "Bell"], "scores": {"$key": [0.1, 0.7]},""" +
+                """ "embeddings": {"$key": [0.5, -0.25, 3.0]}}""",
+        )
+        assertEquals(0.7f, Stage1.Precomputed(file).classifier().bellScore(w), 0f)
+        file.delete()
+    }
+
+    @Test
     fun flagRunIgnoresTheStaticBannerAndSeesTheWavingFlag() {
         val frames = Fixtures.flag().frames!!
         assertTrue(FlagRun.over(frames.take(100)).intervals.isEmpty())
