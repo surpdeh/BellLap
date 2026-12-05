@@ -3,3 +3,4 @@ numpy<3
 pyarrow
 pillow
 scipy
+scikit-learn==1.9.1

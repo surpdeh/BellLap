@@ -24,7 +24,7 @@ CFG.update(positivesPerSnr=6, speechWindows=3, ambienceWindowsPerSeed=4, distrac
 
 
 def fake_embed(x):
-    return np.abs(np.fft.rfft(x, 2046))[:1024].astype(np.float32)
+    return np.abs(np.fft.rfft(x, 2046))[:1024].astype(np.float32), float(np.abs(x).max())
 
 
 def bell(seconds, onsets, rng):

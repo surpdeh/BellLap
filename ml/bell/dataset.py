@@ -32,6 +32,12 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 RATE = 16000
 WINDOW = 15600
 EMBEDDING_DIM = 1024
+# YamnetClassMap.BELL_FAMILY in :audio:bell; the base score the head has to beat.
+BELL_FAMILY = {
+    "Bell", "Church bell", "Jingle bell", "Bicycle bell", "Cowbell", "Tubular bells", "Chime", "Wind chime",
+    "Tuning fork", "Change ringing (campanology)", "Ding", "Ding-dong", "Doorbell", "Telephone bell ringing",
+    "Alarm clock",
+}
 RMS_TARGET = 0.1
 LICENCE_NAMES = {"CC0": "CC0 1.0", "CC-BY": "CC BY 3.0"}
 SPLITS = ("train", "val", "test")
@@ -171,7 +177,7 @@ def build(cfg, embed, bg_dir, fsd_dir, real_dir, extra_dir, keep_audio=None):
         counter[0] += 1
         audio_sha.update(samples.tobytes())
         audio_sha.update(f"{row['source']}|{row['split']}|{row['label']}|{row['snr_db']}|{row['gain']:.6f}".encode())
-        row["embedding"] = embed(samples.astype(np.float32) / 32768.0)
+        row["embedding"], row["base_score"] = embed(samples.astype(np.float32) / 32768.0)
         rows.append(row)
         if keep_audio is not None:
             keep_audio(samples, row)
@@ -337,7 +343,15 @@ def inventory(path, tiles):
 
 
 def make_embedder(model):
+    """embed(x) -> (1024 embedding, base YAMNet bell-family score): the max of the family's classes, as the app's
+    YamnetClassMap.bellScore does. Output 0 is the base model's, bit for bit (expose_embedding.py)."""
+    import zipfile
     from ai_edge_litert.interpreter import Interpreter
+    with zipfile.ZipFile(model) as z:
+        names = z.read("yamnet_label_list.txt").decode().strip().splitlines()
+    family = [i for i, n in enumerate(names) if n in BELL_FAMILY]
+    if len(family) != len(BELL_FAMILY):
+        raise SystemExit(f"{model}: label list has {len(family)} of the {len(BELL_FAMILY)} bell-family classes")
     it = Interpreter(model_path=str(model))
     it.allocate_tensors()
     inp = it.get_input_details()[0]["index"]
@@ -351,7 +365,8 @@ def make_embedder(model):
         e = it.get_tensor(outs[1]["index"]).reshape(-1)
         if e.size != EMBEDDING_DIM:
             raise SystemExit(f"embedding has {e.size} values, expected {EMBEDDING_DIM}")
-        return e.astype(np.float32)
+        scores = it.get_tensor(outs[0]["index"]).reshape(-1)
+        return e.astype(np.float32), float(scores[family].max())
 
     return embed
 
@@ -359,10 +374,11 @@ def make_embedder(model):
 def write_parquet(path, rows):
     import pyarrow as pa
     import pyarrow.parquet as pq
-    cols = {k: [r[k] for r in rows] for k in ("source", "background", "licence", "split", "label", "snr_db", "gain", "clipped", "bell", "seed", "kind")}
+    cols = {k: [r[k] for r in rows] for k in ("source", "background", "licence", "split", "label", "snr_db", "gain", "clipped", "bell", "seed", "kind", "base_score")}
     cols["label"] = pa.array(cols["label"], pa.int8())
     cols["snr_db"] = pa.array([None if np.isnan(v) else v for v in cols["snr_db"]], pa.float32())
     cols["gain"] = pa.array(cols["gain"], pa.float32())
+    cols["base_score"] = pa.array(cols["base_score"], pa.float32())
     emb = pa.FixedSizeListArray.from_arrays(pa.array(np.concatenate([r["embedding"] for r in rows]), pa.float32()), EMBEDDING_DIM)
     pq.write_table(pa.table({**cols, "embedding": emb}), path, compression="zstd")
 
