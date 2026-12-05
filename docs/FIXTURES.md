@@ -97,6 +97,31 @@ Findings on first replay (report only, not gating):
 - **Label accuracy:** the camera is not on the line. For near riders the wheel's contact with the road is below the frame, so crossings 27, 78 and 80 are extrapolated (±2 frames). Crossing 87 is seen directly (±1).
 - **Not used:** A-grade source 200-404. The camera pans about 65 px, and band stabilisation lets the line wander 30-40 px through parallax. `--track-line` follows yellow paint and loses this white line. That part holds a mid-road crossing at source 258 and far riders at 326-350, so a white-line tracker would add them. From 340 the camera tilts down to the road.
 
+### `youtube_bell`: hand bell, 5.0 s, one episode at 0.4 s
+
+A 5.0 s clip of 16 kHz mono with one bell episode that starts at 0.4 s (`bellOnsetsNs` is `[400000000]`). It lives in the private bucket under `golden/youtube_bell/`, as the name says from a video.
+
+**Open, the operator must fill these in before the clip trains a shipped model (F50b, issue #112):**
+
+- **Source URL:** not recorded in the repository.
+- **Licence and consent:** not recorded. If the licence does not allow training, drop `youtube_bell` from `bells` in `ml/bell/dataset.json`. The set then trains on `bell_close_fr107` plus synthetic bells, as the F50 plan says.
+- **How it was cut:** the clip is rebuilt with `scripts/fixtures/clip-bell.sh INPUT START_S 5.0 youtube_bell 0.4`. `START_S` is not recorded either.
+
+The trained head is stored in the private bucket like F35's model, never in the repo.
+
+### Bell training set (F50b)
+
+`ml/bell/dataset.py` mixes the two bells above over background sound and embeds each window with the two-output YAMNet. It needs the real bells (`scripts/fixtures/fetch.sh`), the backgrounds and FSD50K:
+
+```bash
+./gradlew :testing:fixtures:bellBackgrounds                 # AmbienceStream seeds and whistle, clap and horn clips, to build/bell-backgrounds/
+python3 ml/bell/fsd50k.py                                   # FSD50K eval split from zenodo.org (6.3 GB, md5 checked, no-op on rerun), to build/fsd50k/
+python3 ml/bell/expose_embedding.py yamnet.tflite build/yamnet_emb.tflite
+python3 ml/bell/dataset.py --model build/yamnet_emb.tflite  # build/bell-dataset/{examples.parquet,manifest.json,inventory.png}
+```
+
+Splits are by source: FSD50K by uploader, ambience by seed, a positive by its background. `holdoutBell` only ever sits in `test`. A missing input makes `manifest.json` say `inconclusive`. Only CC0 and CC-BY FSD50K clips with no bell-family label are used, and `ml/bell/ATTRIBUTION.md` lists every CC-BY clip in the set. Nothing from `build/` is committed.
+
 ### `bell_close_fr107`: hand bell rung 1 to 2 m from the phone (issue #107)
 
 The `bell.wav` from field report `a1634251`, a Samsung SM-S908E on app 0.1.1-rc5. The reporter consented to its use as a fixture. The clip is 6.85 s of 16 kHz mono. The first 3.3 s holds voiced sound with harmonics near 150 Hz, which is probably speech. The bell starts at 3.35 s and rings to the end of the clip, struck about 18 times. Its partials are near 2.5, 4.3, 5.85 and 7.6 kHz. The phone was close, so the input reaches full scale: 10 samples clip, at 3.871 s and 6.135 to 6.141 s.
