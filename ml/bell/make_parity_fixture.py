@@ -1,6 +1,7 @@
 """Writes the head parity fixture for YamnetOnDeviceTest (F50e) under audio/android/src/androidTest/assets/head_parity/:
 window.f32, one synthetic bell window (15600 little-endian float32 samples), and expected.json, the 1024-wide embedding
-Python LiteRT gives it from yamnet_emb.tflite and the score numpy's forward pass of bell_head.json gives that embedding.
+Python LiteRT gives it from yamnet_emb.tflite and the score the head gives that embedding in float64 (the model as
+trained; the Kotlin BellHead sums in double too, so a float32 reference would be off by about 5e-4).
 Output 1 of yamnet_emb.tflite is int8. The head was trained on the raw int8 codes cast to float, not on dequantized
 values (scripts/bell/yamnet_score.py and ml/bell/dataset.py read it that way), so the embedding is stored as those codes.
 The device test runs the same window through LiteRT and the Kotlin head and compares.
@@ -25,11 +26,11 @@ WINDOW = 15600
 
 
 def head_score(head: dict, x: np.ndarray) -> float:
-    h = x.astype(np.float32)
+    h = x.astype(np.float64)
     for layer in head["layers"]:
-        w = np.array(layer["weights"], np.float32).reshape(layer["outputDim"], layer["inputDim"])
-        z = h @ w.T + np.array(layer["bias"], np.float32)
-        h = np.maximum(z, 0) if layer["activation"] == "relu" else 1.0 / (1.0 + np.exp(-z.astype(np.float64)))
+        w = np.array(layer["weights"], np.float32).astype(np.float64).reshape(layer["outputDim"], layer["inputDim"])
+        z = h @ w.T + np.array(layer["bias"], np.float32).astype(np.float64)
+        h = np.maximum(z, 0) if layer["activation"] == "relu" else 1.0 / (1.0 + np.exp(-z))
     return float(h[0])
 
 

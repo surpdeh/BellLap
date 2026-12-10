@@ -32,25 +32,28 @@ class BellHead private constructor(
         val b: FloatArray,
     )
 
-    /** Bell probability 0..1 for one embedding. Float32 sums in numpy's order, so it matches within 1e-5. */
+    /**
+     * Bell probability 0..1 for one embedding. Sums run in double: the embedding is YAMNet's int8 codes (up to 127),
+     * and a float32 running sum over 1024 of them drifts by about 5e-4 in the score from the model as trained.
+     */
     fun score(embedding: FloatArray): Float {
         require(embedding.size == EMBEDDING_DIM) { "expected $EMBEDDING_DIM embedding values, got ${embedding.size}" }
-        var h = embedding
+        var h = DoubleArray(embedding.size) { embedding[it].toDouble() }
         for (l in layers) {
-            val out = FloatArray(l.outputDim)
+            val out = DoubleArray(l.outputDim)
             for (o in 0 until l.outputDim) {
-                var acc = 0f
+                var acc = 0.0
                 val base = o * l.inputDim
                 for (i in 0 until l.inputDim) acc += h[i] * l.w[base + i]
                 acc += l.b[o]
                 out[o] = when (l.activation) {
-                    Activation.RELU -> maxOf(acc, 0f)
-                    Activation.SIGMOID -> (1.0 / (1.0 + exp(-acc.toDouble()))).toFloat()
+                    Activation.RELU -> maxOf(acc, 0.0)
+                    Activation.SIGMOID -> 1.0 / (1.0 + exp(-acc))
                 }
             }
             h = out
         }
-        return h[0]
+        return h[0].toFloat()
     }
 
     companion object {

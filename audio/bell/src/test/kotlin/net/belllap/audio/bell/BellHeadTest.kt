@@ -38,6 +38,43 @@ class BellHeadTest {
         }
     }
 
+    /**
+     * YAMNet's embedding reaches the head as int8 codes, up to 127 in size. A float32 running sum over 1024 such
+     * products drifts by about 5e-4 in the score on the pinned head, so the head must sum in double. This head is one
+     * sigmoid unit whose bias cancels the weighted sum of each input to a logit near 0, where the score moves most.
+     */
+    @Test
+    fun forwardPassOnInt8CodesMatchesADoubleReference() {
+        val rng = java.util.Random(SEED)
+        val w = FloatArray(BellHead.EMBEDDING_DIM) { (rng.nextGaussian() * WEIGHT_SD).toFloat() }
+        repeat(16) { n ->
+            val codes = FloatArray(BellHead.EMBEDDING_DIM) { (rng.nextInt(CODES) - CODES / 2).toFloat() }
+            val sum = codes.indices.sumOf { codes[it].toDouble() * w[it] }
+            val bias = (-sum + (n - 8) * 0.1).toFloat()
+            val head = BellHead.parse(oneUnitHead(w, bias))
+            val want = 1.0 / (1.0 + kotlin.math.exp(-(sum + bias)))
+            assertEquals("codes $n", want, head.score(codes).toDouble(), 1e-6)
+        }
+    }
+
+    private fun oneUnitHead(w: FloatArray, bias: Float): String {
+        val m = headJson.toMutableMap()
+        m["layers"] = JsonArray(
+            listOf(
+                JsonObject(
+                    mapOf(
+                        "inputDim" to JsonPrimitive(BellHead.EMBEDDING_DIM),
+                        "outputDim" to JsonPrimitive(1),
+                        "activation" to JsonPrimitive("sigmoid"),
+                        "weights" to JsonArray(w.map(::JsonPrimitive)),
+                        "bias" to JsonArray(listOf(JsonPrimitive(bias))),
+                    ),
+                ),
+            ),
+        )
+        return JsonObject(m).toString()
+    }
+
     @Test
     fun operatingPointsAreRead() {
         val head = BellHead.parse(headJson.toString())
@@ -101,5 +138,11 @@ class BellHeadTest {
         // A classifier with no operating points keeps the fixed thresholds.
         val fixed = BellDetectorConfig.forSensitivity(BellSensitivity.LOW, AcceptAllClassifier)
         assertEquals(0.3f, fixed.scoreThreshold, 0f)
+    }
+
+    private companion object {
+        const val SEED = 20261210L
+        const val CODES = 256
+        const val WEIGHT_SD = 0.05
     }
 }
