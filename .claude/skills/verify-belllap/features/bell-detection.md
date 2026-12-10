@@ -34,6 +34,6 @@ Preconditions: Doctor prints `DOCTOR_OK`.
 ## Gotchas
 
 - LiteRT has no desktop JVM runtime. That is why stage 1 runs out of process in the harness. Do not add a fake that pretends to be YAMNet.
-- The model (`yamnet.tflite`, Apache-2.0) is fetched by `:audio:android:fetchYamnet`, with its SHA-256 checked against `gradle.properties`. It is never committed.
+- `:audio:android:stageYamnet` stages stage 1. With `audio/android/model/` fetched by `scripts/bell/fetch-model.sh`, it packs `yamnet_emb.tflite` and `bell_head.json` (F50e). Without them it downloads the public `yamnet.tflite` (Apache-2.0). Every file is checked against its SHA-256 in `gradle.properties` and none is committed.
 - Synthetic bells are sine partials. YAMNet hears a rapidly rung one as "Alarm clock" or "Telephone bell ringing", which is why those classes are in the bell family. Real bells may score differently: that is tier 3.
 - `metrics.json` with stage 1 off is an upper bound on false alarms, because stage 1 can only remove candidates. The strike-train rule bypasses stage 1, so its false alarms are measured with stage 1 off too.

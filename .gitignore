@@ -26,3 +26,5 @@ backend/worker/node_modules/
 __pycache__/
 # F35 flag model: fetched from the private bucket by scripts/flag/fetch-model.sh, never committed
 vision/android/model/
+# F50 bell head: fetched from the private bucket by scripts/bell/fetch-model.sh, never committed
+audio/android/model/
