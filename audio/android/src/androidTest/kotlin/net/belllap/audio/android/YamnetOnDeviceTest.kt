@@ -76,10 +76,17 @@ class YamnetOnDeviceTest {
         val wantScore = expected.getValue("headScore").jsonPrimitive.double
         YamnetBellClassifier.load(context).use { yamnet ->
             val embedding = yamnet.embedding(window)
+            val diffs = embedding.indices.filter { embedding[it] != wantEmbedding[it] }
+            val headOnJvmEmbedding = BellHead.parse(headJson.decodeToString()).score(wantEmbedding.toFloatArray())
+            val score = YamnetBellClassifier.stage1(yamnet, headJson).bellScore(window)
+            Log.i(
+                TAG,
+                "parity window head score device=$score jvm=$wantScore; device head on the jvm embedding=" +
+                    "$headOnJvmEmbedding; embedding codes differing: ${diffs.size} of ${embedding.size}, max " +
+                    "${diffs.maxOfOrNull { kotlin.math.abs(embedding[it] - wantEmbedding[it]) } ?: 0f}",
+            )
             // int8 codes: the same quantized graph gives the same codes; allow one step for a kernel's rounding.
             assertArrayEquals(wantEmbedding.toFloatArray(), embedding, 1f)
-            val score = YamnetBellClassifier.stage1(yamnet, headJson).bellScore(window)
-            Log.i(TAG, "parity window head score device=$score jvm=$wantScore")
             assertEquals(wantScore, score.toDouble(), 1e-4)
         }
     }
@@ -120,16 +127,32 @@ class YamnetOnDeviceTest {
             YamnetBellClassifier.load(context).use { emb ->
                 val head = YamnetBellClassifier.stage1(emb, headJson)
                 repeat(WARM_UP) { base.bellScore(windows[it]); head.bellScore(windows[it]) }
+                // The parts of the head path, so a regression names its cause: the two-output invoke alone, and the
+                // head's forward pass alone on embeddings computed beforehand (after HEAD_WARM_UP calls for the JIT).
+                val embeddings = windows.map { emb.embedding(it) }
+                val bellHead = BellHead.parse(headJson.decodeToString())
+                repeat(HEAD_WARM_UP) { bellHead.score(embeddings[it % embeddings.size]) }
                 var baseNs = 0L
                 var headNs = 0L
-                windows.forEach { w ->
+                var embNs = 0L
+                var forwardNs = 0L
+                windows.forEachIndexed { i, w ->
                     baseNs += timeNs { base.bellScore(w) }
                     headNs += timeNs { head.bellScore(w) }
+                    embNs += timeNs { emb.embedding(w) }
+                    forwardNs += timeNs { bellHead.score(embeddings[i]) }
                 }
                 val baseMs = baseNs / 1e6 / windows.size
                 val headMs = headNs / 1e6 / windows.size
                 Log.i(TAG, "invoke base yamnet (trunk): %.2f ms/window over $TIMED_WINDOWS windows".format(baseMs))
                 Log.i(TAG, "invoke yamnet_emb+head: %.2f ms/window over $TIMED_WINDOWS windows".format(headMs))
+                Log.i(
+                    TAG,
+                    "invoke parts: yamnet_emb embedding() %.2f ms, head forward %.3f ms".format(
+                        embNs / 1e6 / windows.size,
+                        forwardNs / 1e6 / windows.size,
+                    ),
+                )
                 val ratio = headMs / baseMs
                 Log.i(TAG, "invoke ratio head/base: %.3f".format(ratio))
                 assertTrue(
@@ -181,6 +204,7 @@ class YamnetOnDeviceTest {
         const val BASE_FOR_TEST = "yamnet_base.tflite"
         const val TIMED_WINDOWS = 50
         const val WARM_UP = 3
+        const val HEAD_WARM_UP = 2_000
         const val MAX_INVOKE_RATIO = 1.10
         const val PCM_SCALE = 32768f
     }
