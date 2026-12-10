@@ -112,8 +112,10 @@ class YamnetOnDeviceTest {
     }
 
     /**
-     * Invoke time per window, base YAMNet (trunk) against the two-output model with the head. Both are loaded up front
-     * and timed window by window in alternation, base first each time, so emulator load and warm-up hit both alike.
+     * Invoke time per window, base YAMNet (trunk) against the two-output model with the head. Both load up front.
+     * Each of [ROUNDS] rounds times every path over all windows, in an order that rotates each round, and each path
+     * keeps its best round (as scripts/bell/bench_invoke.py does), so emulator load spikes do not decide the ratio.
+     * The two-output invoke and the head's forward pass are also timed alone, so a regression names its cause.
      */
     @Test
     fun headAddsAtMostTenPercentToInvokeTime() {
@@ -126,31 +128,33 @@ class YamnetOnDeviceTest {
         YamnetBellClassifier.load(context, BASE_FOR_TEST).use { base ->
             YamnetBellClassifier.load(context).use { emb ->
                 val head = YamnetBellClassifier.stage1(emb, headJson)
-                repeat(WARM_UP) { base.bellScore(windows[it]); head.bellScore(windows[it]) }
-                // The parts of the head path, so a regression names its cause: the two-output invoke alone, and the
-                // head's forward pass alone on embeddings computed beforehand (after HEAD_WARM_UP calls for the JIT).
-                val embeddings = windows.map { emb.embedding(it) }
                 val bellHead = BellHead.parse(headJson.decodeToString())
+                val embeddings = windows.map { emb.embedding(it) }
+                val paths = listOf<Pair<String, (Int) -> Unit>>(
+                    "base" to { i -> base.bellScore(windows[i]) },
+                    "head" to { i -> head.bellScore(windows[i]) },
+                    "embedding" to { i -> emb.embedding(windows[i]) },
+                    "forward" to { i -> bellHead.score(embeddings[i]) },
+                )
+                paths.forEach { (_, run) -> repeat(WARM_UP) { run(it) } }
                 repeat(HEAD_WARM_UP) { bellHead.score(embeddings[it % embeddings.size]) }
-                var baseNs = 0L
-                var headNs = 0L
-                var embNs = 0L
-                var forwardNs = 0L
-                windows.forEachIndexed { i, w ->
-                    baseNs += timeNs { base.bellScore(w) }
-                    headNs += timeNs { head.bellScore(w) }
-                    embNs += timeNs { emb.embedding(w) }
-                    forwardNs += timeNs { bellHead.score(embeddings[i]) }
+                val best = paths.associate { it.first to Long.MAX_VALUE }.toMutableMap()
+                repeat(ROUNDS) { round ->
+                    paths.indices.map { paths[(it + round) % paths.size] }.forEach { (name, run) ->
+                        val ns = timeNs { windows.indices.forEach(run) }
+                        best[name] = minOf(best.getValue(name), ns)
+                    }
                 }
-                val baseMs = baseNs / 1e6 / windows.size
-                val headMs = headNs / 1e6 / windows.size
-                Log.i(TAG, "invoke base yamnet (trunk): %.2f ms/window over $TIMED_WINDOWS windows".format(baseMs))
-                Log.i(TAG, "invoke yamnet_emb+head: %.2f ms/window over $TIMED_WINDOWS windows".format(headMs))
+                val ms = best.mapValues { it.value / 1e6 / windows.size }
+                val baseMs = ms.getValue("base")
+                val headMs = ms.getValue("head")
+                Log.i(TAG, "invoke base yamnet (trunk): %.2f ms/window, best of $ROUNDS rounds".format(baseMs))
+                Log.i(TAG, "invoke yamnet_emb+head: %.2f ms/window, best of $ROUNDS rounds".format(headMs))
                 Log.i(
                     TAG,
                     "invoke parts: yamnet_emb embedding() %.2f ms, head forward %.3f ms".format(
-                        embNs / 1e6 / windows.size,
-                        forwardNs / 1e6 / windows.size,
+                        ms.getValue("embedding"),
+                        ms.getValue("forward"),
                     ),
                 )
                 val ratio = headMs / baseMs
@@ -205,6 +209,7 @@ class YamnetOnDeviceTest {
         const val TIMED_WINDOWS = 50
         const val WARM_UP = 3
         const val HEAD_WARM_UP = 2_000
+        const val ROUNDS = 5
         const val MAX_INVOKE_RATIO = 1.10
         const val PCM_SCALE = 32768f
     }
