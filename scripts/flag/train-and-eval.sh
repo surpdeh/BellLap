@@ -6,20 +6,24 @@
 #   ml/flag/build/final/<clip>.json   detections on every flag clip from the model trained on all of them
 #   ml/flag/build/final/flag_lite0_int8.tflite
 # Usage: scripts/flag/train-and-eval.sh [--fresh]   (--fresh discards the dataset, models and dumps first; otherwise
-#        finished steps are kept, so an interrupted run resumes). FLAG_SYNTH and FLAG_EPOCHS override the defaults.
+#        finished steps are kept, so an interrupted run resumes). Overrides: FLAG_SYNTH, FLAG_EPOCHS, FLAG_SEED
+#        (train.py default 35), FLAG_FREEZE (train.py --freeze regex), FLAG_TAG (outputs go to ml/flag/build/<tag>/
+#        instead of ml/flag/build/, sharing the dataset; use it for every experiment run). The clips and folds come from
+#        the specs (ml/flag/clips.py). On an NVIDIA GPU, run ". scripts/flag/gpu-env.sh" first.
 # Needs the real fixtures in testing/fixtures/real (scripts/fixtures/fetch.sh). About 2.5 h on 4 CPUs.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+B=ml/flag/build
+O=$B${FLAG_TAG:+/$FLAG_TAG}
 if [ "${1:-}" = "--fresh" ]; then
-  rm -rf ml/flag/build/data ml/flag/build/runs ml/flag/build/loo ml/flag/build/final
+  rm -rf "$O/runs" "$O/loo" "$O/final"
+  [ -n "${FLAG_TAG:-}" ] || rm -rf "$B/data"
 fi
 scripts/flag/setup.sh
 export PYTHONDONTWRITEBYTECODE=1
-B=ml/flag/build
 FIX=testing/fixtures/real
 CKPT=$B/transplant/model
-ECC=ecc_agrade_finish_flag,ecc_bgrade_finish_flag,ecc_agrade_bell_noflag,ecc_bgrade_bell_noflag
-FOLDS=(agrade_side_flag nc_agrade_flag staged_flag bgrade_side_flag "$ECC")
+mapfile -t FOLDS < <(python3 -I ml/flag/clips.py folds)
 read -ra CLIPS <<< "${FOLDS[*]//,/ }"
 TRAIN_PY=$B/venv39/bin/python
 LITERT_PY=$B/venv-litert/bin/python
@@ -30,11 +34,11 @@ if [ ! -f "$B/data/manifest.json" ]; then
 fi
 
 train() {  # train RUN_NAME [--holdout CLIP]
-  local run=$B/runs/$1
+  local run=$O/runs/$1
   shift
   if [ ! -f "$run/$MODEL" ]; then
     mkdir -p "$run"
-    "$TRAIN_PY" ml/flag/train.py "$B/data" "$CKPT" "$run" --epochs "${FLAG_EPOCHS:-3}" "$@" > "$run/train.log" 2>&1 \
+    "$TRAIN_PY" ml/flag/train.py "$B/data" "$CKPT" "$run" --epochs "${FLAG_EPOCHS:-3}" ${FLAG_SEED:+--seed "$FLAG_SEED"} ${FLAG_FREEZE+--freeze "$FLAG_FREEZE"} "$@" > "$run/train.log" 2>&1 \
       || { tail -30 "$run/train.log"; exit 1; }
   fi
   grep -h '^train:' "$run/train.log" || true
@@ -43,16 +47,16 @@ train() {  # train RUN_NAME [--holdout CLIP]
 for fold in "${FOLDS[@]}"; do
   run=loo-${fold%%,*}
   train "$run" --holdout "$fold"
-  "$LITERT_PY" ml/flag/detect.py "$B/runs/$run/$MODEL" "$FIX" "$B/loo" ${fold//,/ } 2>&1 | grep -v '^INFO:'
+  "$LITERT_PY" ml/flag/detect.py "$O/runs/$run/$MODEL" "$FIX" "$O/loo" ${fold//,/ } 2>&1 | grep -v '^INFO:'
 done
 train final
-mkdir -p "$B/final"
-cp "$B/runs/final/$MODEL" "$B/final/$MODEL"
-"$LITERT_PY" ml/flag/detect.py "$B/final/$MODEL" "$FIX" "$B/final" "${CLIPS[@]}" 2>&1 | grep -v '^INFO:'
+mkdir -p "$O/final"
+cp "$O/runs/final/$MODEL" "$O/final/$MODEL"
+"$LITERT_PY" ml/flag/detect.py "$O/final/$MODEL" "$FIX" "$O/final" "${CLIPS[@]}" 2>&1 | grep -v '^INFO:'
 
 echo "== held out (leave one clip out)"
-"$LITERT_PY" ml/flag/score.py "$FIX" "$B/loo" "${CLIPS[@]}"
+"$LITERT_PY" ml/flag/score.py "$FIX" "$O/loo" "${CLIPS[@]}"
 echo "== final model on its own training clips (not held out)"
-"$LITERT_PY" ml/flag/score.py "$FIX" "$B/final" "${CLIPS[@]}"
-ls -l "$B/final/$MODEL"
-sha256sum "$B/final/$MODEL"
+"$LITERT_PY" ml/flag/score.py "$FIX" "$O/final" "${CLIPS[@]}"
+ls -l "$O/final/$MODEL"
+sha256sum "$O/final/$MODEL"
