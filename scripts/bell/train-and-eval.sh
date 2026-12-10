@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Rebuilds the bell head from a clean checkout (F50c): model, backgrounds, FSD50K, dataset, train, score.
-# Usage: scripts/bell/train-and-eval.sh [--publish]
+# Usage: scripts/bell/train-and-eval.sh [--publish] [--lobo]
+#   --lobo     also holds out each bell in turn (leave-one-bell-out) into $BELL_WORK/lobo/<bell>/ and writes lobo.md.
 #   --publish  also uploads yamnet_emb.tflite and bell_head.json to s3://$FIXTURES_S3_BUCKET/models/bell/<sha8>/.
 #              It writes to the private bucket, so it is off by default and the operator reads score.md first.
 # Needs: python3 with venv, JDK for gradle, `zip`, network for pip, storage.googleapis.com and zenodo.org, and the
@@ -38,13 +39,23 @@ if [ ! -f "$REAL/bell_close_fr107/bell_close_fr107.wav" ]; then
 fi
 [ -f "$REAL/bell_close_fr107/bell_close_fr107.wav" ] || { echo "inconclusive: the real bells are not in $REAL" >&2; exit 2; }
 
-$PY ml/bell/dataset.py --model "$EMB" --out "$WORK/dataset" --fsd50k "$FSD" --real "$REAL"
-$PY ml/bell/train.py --examples "$WORK/dataset/examples.parquet" --model "$EMB" --out "$WORK/head"
-$PY ml/bell/score.py --examples "$WORK/dataset/examples.parquet" --head "$WORK/head/bell_head.json" --out "$WORK/head" \
-  --catalog "$FSD/catalog.json"
+run_one() {  # run_one OUT [--holdout BELL]: dataset, head and score report in OUT
+  local out="$1"; shift
+  $PY ml/bell/dataset.py --model "$EMB" --out "$out/dataset" --fsd50k "$FSD" --real "$REAL" "$@"
+  $PY ml/bell/train.py --examples "$out/dataset/examples.parquet" --model "$EMB" --out "$out/head"
+  $PY ml/bell/score.py --examples "$out/dataset/examples.parquet" --head "$out/head/bell_head.json" --out "$out/head" \
+    --catalog "$FSD/catalog.json" || true  # a failed rule is a result, not an error
+}
+run_one "$WORK"
+if [[ " $* " == *" --lobo "* ]]; then
+  for bell in $($PY -c "import json;print(' '.join(json.load(open('ml/bell/dataset.json'))['bells']))"); do
+    run_one "$WORK/lobo/$bell" --holdout "$bell" --attribution "$WORK/lobo/ATTRIBUTION.unused.md"
+  done
+  $PY ml/bell/lobo.py "$WORK/lobo"
+fi
 
 SHA=$(sha256sum "$WORK/head/bell_head.json" | cut -d' ' -f1)
-if [ "${1:-}" = "--publish" ]; then
+if [[ " $* " == *" --publish "* ]]; then
   : "${FIXTURES_S3_BUCKET:?}" "${FIXTURES_S3_ENDPOINT:?}"
   DEST="s3://$FIXTURES_S3_BUCKET/models/bell/${SHA:0:8}"
   for f in "$EMB" "$WORK/head/bell_head.json" "$WORK/head/score.md"; do

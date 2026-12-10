@@ -461,10 +461,15 @@ def main(argv):
     ap.add_argument("--extra", default=str(ROOT / "ml/bell/extra"))
     ap.add_argument("--attribution", default=str(ROOT / "ml/bell/ATTRIBUTION.md"))
     ap.add_argument("--seed", type=int, help="overrides the config seed")
+    ap.add_argument("--holdout", help="overrides the config's holdoutBell (leave-one-bell-out runs)")
     args = ap.parse_args(argv)
     cfg = json.loads(pathlib.Path(args.config).read_text())
     if args.seed is not None:
         cfg["seed"] = args.seed
+    if args.holdout:
+        if args.holdout not in cfg["bells"]:
+            raise SystemExit(f"--holdout {args.holdout} is not in bells {cfg['bells']}")
+        cfg["holdoutBell"] = args.holdout
     sha, manifest = run(cfg, make_embedder(args.model), pathlib.Path(args.out), pathlib.Path(args.backgrounds),
                         pathlib.Path(args.fsd50k), pathlib.Path(args.real), pathlib.Path(args.extra),
                         pathlib.Path(args.attribution), model_sha=sha_file(pathlib.Path(args.model)))
