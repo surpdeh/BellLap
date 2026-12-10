@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Rebuilds the bell head from a clean checkout (F50c): model, backgrounds, FSD50K, dataset, train, score.
-# Usage: scripts/bell/train-and-eval.sh [--publish] [--lobo]
+# Usage: scripts/bell/train-and-eval.sh [--publish] [--lobo] [--final]
+#   --final    also trains the head to ship on every bell (no held-out bell) into $BELL_WORK/final/. Its report scores
+#              false alarms only; bell generalisation is what --lobo and the main run show.
 #   --lobo     also holds out each bell in turn (leave-one-bell-out) into $BELL_WORK/lobo/<bell>/ and writes lobo.md.
 #   --publish  also uploads yamnet_emb.tflite and bell_head.json to s3://$FIXTURES_S3_BUCKET/models/bell/<sha8>/.
 #              It writes to the private bucket, so it is off by default and the operator reads score.md first.
@@ -47,6 +49,7 @@ run_one() {  # run_one OUT [--holdout BELL]: dataset, head and score report in O
     --catalog "$FSD/catalog.json" || true  # a failed rule is a result, not an error
 }
 run_one "$WORK"
+[[ " $* " == *" --final "* ]] && run_one "$WORK/final" --holdout none --attribution "$WORK/final/ATTRIBUTION.unused.md"
 if [[ " $* " == *" --lobo "* ]]; then
   for bell in $($PY -c "import json;print(' '.join(json.load(open('ml/bell/dataset.json'))['bells']))"); do
     run_one "$WORK/lobo/$bell" --holdout "$bell" --attribution "$WORK/lobo/ATTRIBUTION.unused.md"
@@ -54,6 +57,7 @@ if [[ " $* " == *" --lobo "* ]]; then
   $PY ml/bell/lobo.py "$WORK/lobo"
 fi
 
+[ -f "$WORK/final/head/bell_head.json" ] && echo "final head (all bells) sha256 $(sha256sum "$WORK/final/head/bell_head.json" | cut -d' ' -f1)"
 SHA=$(sha256sum "$WORK/head/bell_head.json" | cut -d' ' -f1)
 if [[ " $* " == *" --publish "* ]]; then
   : "${FIXTURES_S3_BUCKET:?}" "${FIXTURES_S3_ENDPOINT:?}"

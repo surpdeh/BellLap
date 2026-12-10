@@ -461,12 +461,14 @@ def main(argv):
     ap.add_argument("--extra", default=str(ROOT / "ml/bell/extra"))
     ap.add_argument("--attribution", default=str(ROOT / "ml/bell/ATTRIBUTION.md"))
     ap.add_argument("--seed", type=int, help="overrides the config seed")
-    ap.add_argument("--holdout", help="overrides the config's holdoutBell (leave-one-bell-out runs)")
+    ap.add_argument("--holdout", help="overrides the config's holdoutBell (leave-one-bell-out runs); `none` trains on every bell")
     args = ap.parse_args(argv)
     cfg = json.loads(pathlib.Path(args.config).read_text())
     if args.seed is not None:
         cfg["seed"] = args.seed
-    if args.holdout:
+    if args.holdout == "none":  # every bell trains; no bell is unseen (the head to ship, not an evaluation)
+        cfg["holdoutBell"] = None
+    elif args.holdout:
         if args.holdout not in cfg["bells"]:
             raise SystemExit(f"--holdout {args.holdout} is not in bells {cfg['bells']}")
         cfg["holdoutBell"] = args.holdout

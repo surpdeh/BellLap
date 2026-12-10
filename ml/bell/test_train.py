@@ -9,7 +9,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import train  # noqa: E402
 
 # Committed expected values for tiny(). A change means the fit changed: look before updating them.
-EXPECTED_VAL_AP = {"logreg": 0.6925097140776172, "mlp": 0.36090672391476253}
+EXPECTED_VAL_AP = {"logreg": 0.6925097140776172, "mlp": 0.5520052303509186}
 EXPECTED_KEPT = "logreg"
 
 

@@ -76,9 +76,11 @@ def evaluate(layers, medium, base_eq, test, holdout):
     neg = test["label"] == 0
     res = {"holdout": {}, "seen_bell_unseen_background": {}, "falseAlarms": {}}
     for name, key in (("holdout", holdout), ("seen_bell_unseen_background", None)):
+        if name == "holdout" and holdout is None:
+            continue  # every bell was trained on: nothing is held out
         for snr in SNRS:
             sel = (test["label"] == 1) & (test["snr_db"] == snr)
-            sel &= (test["bell"] == holdout) if key else (test["bell"] != holdout)
+            sel &= (test["bell"] == holdout) if key else (test["bell"] != (holdout or ""))
             if not sel.any():
                 continue
             res[name][snr] = {"n": int(sel.sum()), "head": metrics(head[sel], head[neg], medium),
@@ -141,7 +143,7 @@ def main(argv):
 
     # Seeds: the shipped head is seed `doc.seed`; the others are retrained.
     seed_recall = {}
-    for seed in SEEDS:
+    for seed in SEEDS if holdout else ():
         if seed == doc["seed"]:
             r = res
         else:
@@ -150,7 +152,7 @@ def main(argv):
         seed_recall[seed] = {snr: r["holdout"][snr]["head"]["recall"] for snr in RULE_SNRS}
 
     failed, rule = [], {}
-    for snr in RULE_SNRS:
+    for snr in RULE_SNRS if holdout else ():
         h, b = res["holdout"][snr]["head"]["recall"], res["holdout"][snr]["base"]["recall"]
         b01 = res["holdout"][snr]["base01"]["recall"]
         vals = [seed_recall[s][snr] for s in SEEDS]
@@ -168,15 +170,19 @@ def main(argv):
         if per_hour(fa["head"], fa["n"]) > BUDGET_PER_HOUR:
             failed.append(f"2b: {g} false alarms {per_hour(fa['head'], fa['n']):.2f} per hour ({fa['head']} of {fa['n']} windows), budget {BUDGET_PER_HOUR:g}")
     verdict = "PASS: every condition holds" if not failed else "FAIL: " + "; ".join(failed)
+    if holdout is None:
+        verdict = ("NOT EVALUATED for conditions 1 and 3: every bell is in training, so none is unseen. Conditions 2 and 2b on `test` "
+                   + ("hold." if not failed else "FAIL: " + "; ".join(failed)))
 
     out = pathlib.Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     neg = test["label"] == 0
     curves = {}
-    for snr in RULE_SNRS:
+    for snr in RULE_SNRS if holdout else ():
         sel = (test["label"] == 1) & (test["snr_db"] == snr) & (test["bell"] == holdout)
         curves[f"{holdout} {snr} dB"] = {("head", "red"): pr_curve(head[sel], head[neg]), ("base", "blue"): pr_curve(base[sel], base[neg])}
-    plot(out / "pr.png", curves)
+    if curves:
+        plot(out / "pr.png", curves)
     (out / "score.json").write_text(json.dumps({"verdict": verdict, "failed": failed, "rule": {str(k): v for k, v in rule.items()},
                                                 "baseEqualRateThreshold": base_eq, "result": res, "fsd50kByClass": classes, "seedRecall": {str(s): {str(k): v for k, v in d.items()} for s, d in seed_recall.items()}},
                                                indent=1, sort_keys=True, default=float) + "\n")
@@ -198,20 +204,25 @@ def report(doc, head_text, holdout, res, rule, classes, seed_recall, verdict, te
          f"HIGH {doc['operatingPointsLogit']['HIGH']:.3f}",
          f"- head scored at MEDIUM. Base YAMNet is scored at {base_eq:.4f}, the threshold with the same `val` false-alarm rate as MEDIUM "
          f"(equal rate), and, as information, at its shipped {BASE_THRESHOLD}; {n_neg} negative `test` windows ({n_neg * train.WINDOW_HOURS:.2f} h back to back)",
-         f"- held-out bell clip: `{holdout}`, mixed only over `test` backgrounds", "",
+         (f"- held-out bell clip: `{holdout}`, mixed only over `test` backgrounds" if holdout else
+          "- no held-out bell: this head trains on every bell. Its bell generalisation is the leave-one-bell-out evidence, not this report; "
+          "`test` still holds unseen backgrounds and unseen uploaders"), "",
          f"## Verdict", "", f"**{verdict}**", "",
          "Rule (amended 2026-12-10, see `score.py`): (1) head recall at MEDIUM ≥ base recall at an equal false-alarm rate + 0.3 at 0 and "
          f"10 dB; (2) head false alarms per hour ≤ base at 0.1 on ambience, distractors and FSD50K; (2b) head false alarms per hour ≤ "
          f"{BUDGET_PER_HOUR:g} (the budget for a false bell) on the same groups; (3) 5-seed spread < gap to base. "
          "The operator reads this file before the sha is pinned.", "",
-         f"## Rule 1 and 3: `{holdout}` recall, by SNR", "",
+         ] + ([f"## Rule 1 and 3: `{holdout}` recall, by SNR", "",
          "| SNR | head recall | base recall (equal rate) | needed | base recall at 0.1 | original rule 1 (info) | gap to base (5-seed mean) | spread over 5 seeds |",
-         "|---|---|---|---|---|---|---|---|"]
+         "|---|---|---|---|---|---|---|---|"] if holdout else [])
     for snr, r in rule.items():
         L.append(f"| {snr} dB | {pct(r['headRecall'])} | {pct(r['baseRecall'])} | {pct(r['required'])} | {pct(r['baseRecallAt0.1'])} | "
                  f"{'holds' if r['originalRule1Holds'] else 'fails'} (needs {pct(r['originalRuleRequired'])}) | {pct(r['gapToBase'])} | {pct(r['spread'])} |")
-    L += ["", "Seeds: " + ", ".join(f"{s}: " + " / ".join(f"{pct(v)} @{k} dB" for k, v in d.items()) for s, d in seed_recall.items()), ""]
+    if seed_recall:
+      L += ["", "Seeds: " + ", ".join(f"{s}: " + " / ".join(f"{pct(v)} @{k} dB" for k, v in d.items()) for s, d in seed_recall.items()), ""]
     for name, title in (("holdout", f"`{holdout}` (held out)"), ("seen_bell_unseen_background", "bells seen in training, over unseen backgrounds")):
+        if not res[name]:
+            continue
         L += [f"## Precision and recall per SNR: {title}", "",
               "| SNR | n | head recall | head precision | head AP | base recall (equal rate) | base precision | base AP |", "|---|---|---|---|---|---|---|---|"]
         for snr, r in res[name].items():
