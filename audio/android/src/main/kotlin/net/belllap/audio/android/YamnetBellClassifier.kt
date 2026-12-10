@@ -101,8 +101,8 @@ class YamnetBellClassifier(model: MappedByteBuffer, val classMap: YamnetClassMap
         }
 
         /** The packed `bell_head.json`, or null in a fallback build. */
-        fun headAsset(context: Context): ByteArray? =
-            if (HEAD_ASSET in context.assets.list("").orEmpty()) context.assets.open(HEAD_ASSET).use { it.readBytes() } else null
+        fun headAsset(context: Context): ByteArray? = context.assets.takeIf { HEAD_ASSET in it.list("").orEmpty() }
+            ?.open(HEAD_ASSET)?.use { it.readBytes() }
 
         /** Stage 1 over [yamnet]: the trained head when [headJson] is packed, else base YAMNet's bell-family rule. */
         fun stage1(yamnet: YamnetBellClassifier, headJson: ByteArray?): BellClassifier = when (headJson) {
