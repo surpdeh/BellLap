@@ -2,7 +2,7 @@
 
 Three kinds of sample, each tagged with the clip it came from so a fold can leave a whole clip out:
   real   the labelled keyframes of each flag clip, one box each (written REAL_REPEATS times to weight them up);
-  neg    frames outside every flagIntervals span (no flag in view), no boxes;
+  neg    frames outside every flagIntervals span (no flag in view, or furled: the whole of a *_noflag clip), no boxes;
   synth  synthetic flags and distractors (synth.py) on a background from one clip: a keyframe with its real flag
          painted out, or a negative frame.
 
@@ -21,7 +21,8 @@ import numpy as np
 
 import synth
 
-FLAG_CLIPS = ("staged_flag", "bgrade_side_flag", "agrade_side_flag", "nc_agrade_flag")
+FLAG_CLIPS = ("staged_flag", "bgrade_side_flag", "agrade_side_flag", "nc_agrade_flag", "ecc_agrade_finish_flag",
+              "ecc_bgrade_finish_flag", "ecc_agrade_bell_noflag", "ecc_bgrade_bell_noflag")
 REAL_REPEATS = 4
 LABEL = "flag"
 

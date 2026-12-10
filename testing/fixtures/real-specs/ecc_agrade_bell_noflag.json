@@ -1,0 +1,15 @@
+{
+ "_source": "ECC A Grade Bell Lap 2026-12-09.mp4 (bucket: source/ECC A Grade Bell Lap 2026-12-09.mp4; issue #29; 848x478, ~29.8 fps VFR, 259 frames, 8.7 s)",
+ "_recipe": "scripts/fixtures/clip-video.py 'ECC A Grade Bell Lap 2026-12-09.mp4' ecc_agrade_bell_noflag --spec testing/fixtures/real-specs/ecc_agrade_bell_noflag.json",
+ "_notes": [
+  "A-grade bell lap, same day and venue, from the kerb table. Two officials on the far verge; the standing one holds the lap board and the flag furled on its stick, and two riders pass at about 120-170.",
+  "The flag is furled the whole time, so no flag may be reported: the distractor marks the clip as a must-not-fire negative.",
+  "Frames only: the audio track (the bell) is its own fixture, ecc_a_bell_lap."
+ ],
+ "distractors": [
+  [
+   "furled_flag",
+   0
+  ]
+ ]
+}

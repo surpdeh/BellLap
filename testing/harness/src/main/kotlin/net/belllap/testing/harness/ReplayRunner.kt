@@ -50,7 +50,7 @@ object ReplayRunner {
             if (labels.audioFile != null) bell(dir, labels, prefix, out, stage1)
             if (labels.framesDir != null) {
                 val frames = loadFrames(dir, labels)
-                if (labels.flagIntervals.isNotEmpty() || labels.distractors.any { it.kind == Labels.BANNER_KIND }) {
+                if (labels.flagIntervals.isNotEmpty() || labels.flagNegative) {
                     flag(frames, labels, prefix, out, flagConfig)
                     flagMl?.dumpFor(name)?.let { mlFlag(frames, labels, prefix, out, FlagDump.load(it), flagMl) }
                 }

@@ -19,7 +19,8 @@ Usage: clip-video.py INPUT NAME [--start N] [--end N] [--fps F] [--stabilise X0,
 --spec          labels in output pixels and output frame indices (0 = first frame of the segment), converted to
                 labels.json units (ns, frame fractions). Keys, all optional:
                   "flagFrames": [[start, end), ...], "flagBoxes": [[frame, x, y, w, h], ...],
-                  "finishLine": [x1, y1, x2, y2], "crossings": [[frame, group], ...]
+                  "finishLine": [x1, y1, x2, y2], "crossings": [[frame, group], ...],
+                  "distractors": [[kind, frame], ...] (e.g. "furled_flag": a flag-free clip no flag may fire on)
                 Without a spec the frames are written with empty labels: look at them, write the spec, rerun.
 
 Frames are 8-bit luma PNGs at the source resolution, like the analysis stream the detectors see on a phone.
@@ -150,6 +151,7 @@ def labels(name: str, fps: float, size: tuple[int, int], spec: dict) -> dict:
         x1, y1, x2, y2 = spec["finishLine"]
         out["finishLine"] = {"x1": x1 / w, "y1": y1 / h, "x2": x2 / w, "y2": y2 / h}
     out["crossings"] = [{"frame": f, "ptsNs": pts(f), "group": g} for f, g in spec.get("crossings", [])]
+    out["distractors"] = [{"kind": k, "startNs": pts(f)} for k, f in spec.get("distractors", [])]
     return out
 
 

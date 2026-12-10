@@ -4,7 +4,9 @@ Usage: score.py FIXTURES_DIR DUMP_DIR CLIP [CLIP ...] [--thresholds 0.3,0.5]
 
 hit: on a labelled keyframe, the best detection has score >= threshold and overlaps the label box at all (as
 ReplayRunner.flagBoxes). recall = hits / keyframes; precision = hits / keyframes with a detection >= threshold;
-false = share of frames outside every flag interval with any detection >= threshold.
+false = share of frames outside every flag interval with any detection >= threshold. fired = share of all frames
+with a detection >= threshold: a finish clip must fire, a flag-negative clip (no flag interval) must not.
+A negative clip has no keyframes, so its recall and precision are "-".
 """
 
 import argparse
@@ -26,8 +28,10 @@ def score(labels, frames, thr):
     spans = [(s["startNs"], s["endNs"]) for s in labels["flagIntervals"]]
     off = [i for i in range(len(frames)) if not any(a <= round(i * 1e9 / fps) < b for a, b in spans)]
     false = sum(1 for i in off if any(d["score"] >= thr for d in frames[i]))
-    return {"keyframes": len(keys), "recall": hits / len(keys), "precision": hits / reported if reported else 0.0,
-            "off_frames": len(off), "false_rate": false / len(off) if off else None}
+    fired = sum(1 for f in frames if any(d["score"] >= thr for d in f))
+    return {"keyframes": len(keys), "recall": hits / len(keys) if keys else None,
+            "precision": (hits / reported if reported else 0.0) if keys else None,
+            "off_frames": len(off), "false_rate": false / len(off) if off else None, "fired": fired / len(frames)}
 
 
 def main():
@@ -45,8 +49,9 @@ def main():
             r = score(labels, frames, thr)
             out["%s@%.2f" % (clip, thr)] = r
             off = "-" if r["false_rate"] is None else "%.3f of %d" % (r["false_rate"], r["off_frames"])
-            print("%-18s thr %.2f  recall %.3f  precision %.3f  (%d keyframes)  false %s" % (
-                clip, thr, r["recall"], r["precision"], r["keyframes"], off))
+            num = lambda v: "-    " if v is None else "%.3f" % v  # noqa: E731
+            print("%-22s thr %.2f  recall %s  precision %s  (%2d keyframes)  fired %.3f  false %s" % (
+                clip, thr, num(r["recall"]), num(r["precision"]), r["keyframes"], r["fired"], off))
     with open(os.path.join(a.dumps, "score.json"), "w") as f:
         json.dump(out, f, indent=1)
 

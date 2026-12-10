@@ -60,8 +60,8 @@ class LiteRtFlagModelOnDeviceTest {
         val found = model().use { it.detect(frame) }.sortedByDescending { it.score }
         Log.i(TAG, "flag frame: $found")
         val best = found.first()
-        assertEquals(0.7852f, best.score, SCORE_TOLERANCE)
-        val expected = doubleArrayOf(0.54269, 0.25759, 0.54269 + 0.1433, 0.25759 + 0.18418)
+        assertEquals(0.5234f, best.score, SCORE_TOLERANCE)
+        val expected = doubleArrayOf(0.53843, 0.25459, 0.53843 + 0.14317, 0.25459 + 0.18396)
         assertArrayEquals(expected, best.box.fractions(frame))
     }
 
@@ -69,7 +69,7 @@ class LiteRtFlagModelOnDeviceTest {
     fun theHighFrequencyPatternHasNoFlag() {
         val found = model().use { it.detect(FlagModelFrames.pattern()) }
         Log.i(TAG, "pattern frame: $found")
-        // detect.py's best box on this frame scores 0.0117.
+        // detect.py's best box on this frame scores 0.0195.
         assertTrue("$found", found.all { it.score < NO_FLAG_SCORE })
     }
 

@@ -1,13 +1,16 @@
 """Train the single-class EfficientDet-Lite0 flag detector with TFLite Model Maker and export it as int8 LiteRT.
 
 tfhub.dev is not reachable from the build machine, so the model is not Model Maker's hub-based Lite0. It is the same
-architecture built from the AutoML source (`train_lib.EfficientDetNetTrain`) and initialised from the AutoML COCO
-checkpoint (efficientdet-lite0.tgz, Apache-2.0). The class head is re-initialised for one class; every other variable
-must load from the checkpoint, and `restore.json` records how many did.
+architecture built from the AutoML source (`train_lib.EfficientDetNetTrain`) and initialised from COCO weights: the
+checkpoint transplant.py writes from MediaPipe's float32 Lite0 (Google no longer serves the AutoML
+efficientdet-lite0.tgz). The class head is re-initialised for one class; every other variable must load from the
+checkpoint, and `restore.json` records how many did. That checkpoint has batch norm folded (moving mean 0, variance
+1 - eps), so every batch norm runs in inference mode while training: a fixed per-channel affine whose gamma and beta
+still train where not frozen.
 
-Usage: train.py DATA_DIR CKPT OUT_DIR [--holdout CLIP] [--epochs N] ...
+Usage: train.py DATA_DIR CKPT OUT_DIR [--holdout CLIP[,CLIP...]] [--epochs N] ...
   DATA_DIR  output of dataset.py
-  CKPT      checkpoint prefix, e.g. build/ckpt/efficientdet-lite0/model
+  CKPT      checkpoint prefix, e.g. build/transplant/model
   OUT_DIR   gets flag_lite0_int8.tflite, restore.json, train.json and the Model Maker cache
 """
 
@@ -31,8 +34,9 @@ TFLITE_NAME = "flag_lite0_int8.tflite"
 
 def _bn_call(self, inputs, mask=None, training=None):
     # The AutoML layers pass `mask` to BatchNormalization.call, which Keras 2.8 does not accept. Only the hub path is
-    # exercised by Model Maker 0.4.3 on TF 2.8, so the non-hub path needs this.
-    return tf.keras.layers.BatchNormalization.call(self, inputs, training=training)
+    # exercised by Model Maker 0.4.3 on TF 2.8, so the non-hub path needs this. Inference mode always: the folded
+    # checkpoint's moving statistics are not real ones, and batch statistics would discard the folded scale.
+    return tf.keras.layers.BatchNormalization.call(self, inputs, training=False)
 
 
 for _bn in (det_utils.BatchNormalization, det_utils.TpuBatchNormalization, det_utils.SyncBatchNormalization):
@@ -83,7 +87,7 @@ class Lite0FromCheckpoint(object_detector_spec.EfficientDetModelSpec):
 
 
 def select(manifest, holdout):
-    return [s["id"] for s in manifest["samples"] if s["clip"] != holdout]
+    return [s["id"] for s in manifest["samples"] if s["clip"] not in holdout]
 
 
 def main():
@@ -91,7 +95,7 @@ def main():
     ap.add_argument("data")
     ap.add_argument("ckpt")
     ap.add_argument("out")
-    ap.add_argument("--holdout", default=None, help="leave this clip out of training (and calibration)")
+    ap.add_argument("--holdout", default="", help="comma-separated clips left out of training (and calibration)")
     ap.add_argument("--image-size", default="640x384", help="model input, WxH or one int for a square")
     ap.add_argument("--epochs", type=int, default=3)
     ap.add_argument("--batch", type=int, default=16)
@@ -106,7 +110,8 @@ def main():
     tf.random.set_seed(a.seed)
     os.makedirs(a.out, exist_ok=True)
     manifest = json.load(open(os.path.join(a.data, "manifest.json")))
-    ids = select(manifest, a.holdout)
+    holdout = set(filter(None, a.holdout.split(",")))
+    ids = select(manifest, holdout)
     rng = random.Random(a.seed)
     calib = rng.sample(sorted(set(i.rsplit("_r", 1)[0] if i.startswith("real_") else i for i in ids)), a.calibration)
     calib = [c + "_r0" if c.startswith("real_") else c for c in calib]
@@ -137,7 +142,7 @@ def main():
     model.export(export_dir=a.out, tflite_filename=TFLITE_NAME, quantization_config=quant,
                  export_format=[ExportFormat.TFLITE])
     report = {
-        "holdout": a.holdout, "image_size": a.image_size, "epochs": a.epochs, "batch": a.batch, "freeze": a.freeze,
+        "holdout": sorted(holdout), "image_size": a.image_size, "epochs": a.epochs, "batch": a.batch, "freeze": a.freeze,
         "jitter": [jmin, jmax], "seed": a.seed, "train_images": len(ids), "calibration_images": len(calib),
         "kinds": collections.Counter(s["kind"] for s in manifest["samples"] if s["id"] in chosen),
         "train_seconds": round(train_s, 1), "export_seconds": round(time.time() - t1, 1),

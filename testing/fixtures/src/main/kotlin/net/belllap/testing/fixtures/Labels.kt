@@ -9,7 +9,7 @@ import java.io.File
 @Serializable
 data class IntervalNs(val startNs: Long, val endNs: Long)
 
-/** A sound that must NOT trigger the bell detector. */
+/** Something that must NOT trigger a detector: a sound for the bell, or a flag-free scene ([Labels.NO_FLAG_KINDS]). */
 @Serializable
 data class DistractorLabel(val kind: String, val startNs: Long)
 
@@ -84,6 +84,9 @@ data class Labels(
         return this
     }
 
+    /** A clip with no flag to find, where any reported flag is a false positive. */
+    val flagNegative: Boolean get() = flagIntervals.isEmpty() && distractors.any { it.kind in NO_FLAG_KINDS }
+
     fun encode(): String = JSON.encodeToString(this)
 
     companion object {
@@ -93,6 +96,11 @@ data class Labels(
 
         /** [DistractorLabel.kind] of a static chequered banner in view: no flag may be reported. */
         const val BANNER_KIND = "chequered_banner"
+
+        /** [DistractorLabel.kind] of a real clip where the chequered flag is held furled: no flag may be reported. */
+        const val FURLED_FLAG_KIND = "furled_flag"
+
+        val NO_FLAG_KINDS = setOf(BANNER_KIND, FURLED_FLAG_KIND)
 
         private val JSON = Json {
             prettyPrint = true
