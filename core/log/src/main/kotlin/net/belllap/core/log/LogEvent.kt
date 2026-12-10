@@ -23,6 +23,14 @@ data class DetectorScore(
     val ptsNs: Long,
 ) : LogEvent
 
+/** Which model a detector runs, e.g. `bell.stage1` = `yamnet+head@d8c0a163`, so a trace names the model behind it. */
+@Serializable
+@SerialName("model")
+data class DetectorModel(
+    val detector: String,
+    val name: String,
+) : LogEvent
+
 @Serializable
 @SerialName("device")
 data class DeviceInfo(
