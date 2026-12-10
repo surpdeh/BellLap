@@ -55,6 +55,16 @@ jobs:
           FLAG_MODEL_REQUIRED: '1'
         run: scripts/flag/fetch-model.sh
 
+      # F50e: a release must carry the bell head too.
+      - name: Fetch the bell model
+        env:
+          FIXTURES_S3_BUCKET: ${{ vars.FIXTURES_S3_BUCKET }}
+          FIXTURES_S3_ENDPOINT: ${{ vars.FIXTURES_S3_ENDPOINT }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.FIXTURES_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.FIXTURES_S3_SECRET_ACCESS_KEY }}
+          BELL_MODEL_REQUIRED: '1'
+        run: scripts/bell/fetch-model.sh
+
       - name: Build signed APK and AAB
         run: |
           version="${GITHUB_REF_NAME#v}"

@@ -53,6 +53,36 @@ RAW="https://github.com/${GITHUB_REPOSITORY}/blob/ci-evidence/${DEST}"
   METRICS=$(find artifacts -name metrics.json | head -1)
   if [ -n "$METRICS" ]; then echo "### Detector metrics"; echo '```json'; head -c 6000 "$METRICS"; echo; echo '```'; fi
   YAMNET=$(find artifacts -name metrics-yamnet.json | head -1)
+  HEAD=$(find artifacts -name metrics-head.json | head -1)
+  if [ -n "$YAMNET" ] && [ -n "$HEAD" ]; then
+    # F50e: base YAMNet and the trained bell head on the same synthetic windows (replay-yamnet.sh --head).
+    echo "### Bell stage 1: base YAMNet and the bell head"
+    echo
+    python3 - "$YAMNET" "$HEAD" <<'PY'
+import collections, json, pathlib, sys
+base, head = (json.load(open(p)) for p in sys.argv[1:3])
+def reasons(metrics_path):  # bell-trace-<pass>.csv sits next to metrics-<pass>.json
+    trace = pathlib.Path(metrics_path.replace("metrics-", "bell-trace-").replace(".json", ".csv"))
+    if not trace.exists():
+        return "n/a"
+    rows = [r.split(",") for r in trace.read_text().splitlines()[1:]]
+    n = collections.Counter(r[3].split()[0].removeprefix("reason=") for r in rows if r[1] == "detected")
+    return ", ".join(f"{k} {v}" for k, v in sorted(n.items())) or "none"
+keys = ["all.bell.recall", "all.bell.max_latency_ms", "ambience.bell.false_alarms_per_hour",
+        "ambience.bell.candidates_per_hour"]
+keys += sorted(k for k in base["metrics"] if k.endswith(".bell.recall") and k not in keys)
+cell = lambda doc, k: "%.3f" % doc["metrics"][k] if k in doc["metrics"] else "n/a"
+print("| metric | base YAMNet | head |")
+print("|---|---:|---:|")
+for k in keys:
+    print(f"| `{k}` | {cell(base, k)} | {cell(head, k)} |")
+print(f"| detections by reason | {reasons(sys.argv[1])} | {reasons(sys.argv[2])} |")
+print(f"| threshold violations | {len(base['violations'])} | {len(head['violations'])} |")
+print()
+print(f"Base: {base['bellStage1']}. Head: {head['bellStage1']}.")
+PY
+    echo
+  fi
   if [ -n "$YAMNET" ]; then
     echo "<details><summary>Bell metrics with YAMNet stage 1 (scripts/bell/replay-yamnet.sh)</summary>"
     echo; echo '```json'; grep -E '"(source|bellStage1|violations)"|bell\.' "$YAMNET" | head -c 6000; echo; echo '```'; echo "</details>"

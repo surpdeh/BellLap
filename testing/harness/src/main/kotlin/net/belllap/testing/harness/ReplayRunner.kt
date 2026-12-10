@@ -40,6 +40,7 @@ object ReplayRunner {
         flagMl: FlagMl? = null,
     ): Map<String, Double> {
         val out = sortedMapOf<String, Double>()
+        bellTrace.clear()
         flagTrace.clear()
         flagMlTrace.clear()
         flagMlScored.clear()
