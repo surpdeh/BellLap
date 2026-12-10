@@ -22,7 +22,7 @@ The scripts are in the session scratchpad and not committed. PR 1 and PR 3 rebui
 - `golden/youtube_bell/` holds a 5.0 s WAV with one episode at 0.4 s. `golden/bell_close_fr107/` holds 6.85 s with 18 strikes from 3.35 s. Both are 16 kHz mono.
 - `youtube_bell` has no section in `docs/FIXTURES.md`. Its source, licence and consent are not recorded. The repo is public, but the model is trained on this clip and stored in the private bucket, as F35 does.
 - No other golden clip has audio. The race clips hold only PNG frames. **The plan has no real race ambience to test false alarms on.** Issue F50f collects real ones. Until then, the backgrounds and negatives are FSD50K (next section), synthetic `AmbienceStream`, the synthetic distractors (whistle, claps, car horn) and the speech section of `bell_close_fr107`.
-- `models/` in the bucket holds only `models/flag/fc6d1db1/flag_lite0_int8.tflite`. The bell model follows the same `models/<name>/<sha8>/` layout.
+- `models/` in the bucket holds the flag models, `models/flag/<sha8>/flag_lite0_int8.tflite`. The bell model follows the same `models/<name>/<sha8>/` layout.
 
 ## Public dataset: FSD50K
 
