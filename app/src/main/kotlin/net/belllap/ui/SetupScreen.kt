@@ -2,6 +2,7 @@ package net.belllap.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,8 +38,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -352,8 +355,28 @@ fun SettingsOverlay(
                     modifier = Modifier.testTag(TestTags.SELF_TEST_BUTTON),
                 ) { Text("Run self-test") }
             }
+            SettingsSection("About") { AboutNotices() }
         }
     }
+}
+
+/** Where the CC BY attribution for the bell head's FSD50K training clips lives (F50e). */
+const val BELL_ATTRIBUTION_URL = "https://github.com/surpdeh/BellLap/blob/main/ml/bell/ATTRIBUTION.md"
+
+/** Licence notices for the bundled models. The FSD50K clips are CC BY 3.0, which needs the attribution list linked. */
+@Composable
+private fun AboutNotices() {
+    val uriHandler = LocalUriHandler.current
+    Text("Bell model: YAMNet (Apache-2.0).", color = Color.Black, fontSize = 12.sp)
+    Text(
+        "Bell training sounds: FSD50K clips, CC BY 3.0 (attribution list)",
+        color = MaterialTheme.colorScheme.primary,
+        fontSize = 12.sp,
+        textDecoration = TextDecoration.Underline,
+        modifier = Modifier
+            .clickable { uriHandler.openUri(BELL_ATTRIBUTION_URL) }
+            .testTag(TestTags.BELL_ATTRIBUTION_LINK),
+    )
 }
 
 private const val DEFAULT_OVERRIDE_VOLUME = 80
