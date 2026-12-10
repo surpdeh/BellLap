@@ -118,7 +118,7 @@ Two phone recordings of the bell lap at the ECC race of 2026-12-09, from `source
 | `ecc_a_bell_lap` | 8.7 s | 1.0 s to 4.3 s | 23 | race noise throughout |
 | `ecc_b_bell_lap` | 13.1 s | 7.0 s to 10.7 s | 27 | a person speaks close to the device; the first 6.5 s are speech and race noise with no bell, used as a negative |
 
-`bellOnsetsNs` come from a high-band (2 to 7.5 kHz) spectral-flux peak picker, checked against the spectrogram by eye. They are strike times to within about 20 ms, not hand-labelled to the sample. They live under `golden/<name>/` as `<name>.wav` and `labels.json` once the operator uploads them; until then they sit in the gitignored `testing/fixtures/real/`. Consent and licence: recorded by the operator, not in the repo.
+`bellOnsetsNs` come from a high-band (2 to 7.5 kHz) spectral-flux peak picker, checked against the spectrogram by eye. They are strike times to within about 20 ms, not hand-labelled to the sample. They live in the private bucket under `golden/<name>/` as `<name>.wav` and `labels.json` (uploaded 2026-12-10, checksums verified), and `scripts/fixtures/fetch.sh` puts them in the gitignored `testing/fixtures/real/`. Consent and licence: recorded by the operator, not in the repo.
 
 ### Bell training set (F50b)
 
