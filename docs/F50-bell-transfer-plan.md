@@ -131,6 +131,7 @@ Each later PR names these types, so they come first.
   - The spread over 5 training seeds is smaller than the gap to base.
 
   If any condition fails, the PR still lands the pipeline, and the score report says which condition failed.
+  **Amended 2026-12-10, after the first runs** (details in `ml/bell/README.md`): the first condition compares base at an equal false-alarm rate, not at 0.1; a 5 per hour false-alarm budget is added; operating points are 5, 2 and 0.5 false alarms per hour, counted directly on `val`.
 - [ ] Result you see: `score.md` with a precision and recall curve for the head and for base YAMNet per held-out clip, a table at each SNR, and false alarms per hour.
 - [ ] Unit: `train.py` on a tiny seeded dataset reproduces a committed expected `val` AP within 1e-6. The head JSON round-trips through `BellHead.parse` once PR 4 lands.
 - [ ] Live: rerun `scripts/bell/train-and-eval.sh` from a clean clone. Pass when the head sha matches the one in `score.md`.
