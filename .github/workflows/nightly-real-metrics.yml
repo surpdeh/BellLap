@@ -57,7 +57,7 @@ jobs:
             grep -E '^(---|bell stage 1|bell metric|SKIPPED)|[.]bell[.]' real-metrics-yamnet.txt || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: real-metrics
           path: testing/harness/build/reports/real-metrics*.json
