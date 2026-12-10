@@ -60,5 +60,5 @@ Training choices made on `val` only: the MLP's L2 `alpha` is 1.0 (0.01 swung rec
 
 `gradle.properties` pins `belllap.bellHead.sha256` and `belllap.bellModel.sha256` to the head trained on every bell (`--final`), kept in the
 private bucket at `models/bell/<first 8 hex of the head sha>/`. The operator read its `score.md` and accepted the amended rule on 2026-12-10.
-F50e (#115) fetches and packs it; until then nothing reads the two lines. To change the pin, rerun `train-and-eval.sh --final`, publish, and
+`scripts/bell/fetch-model.sh` fetches both files into `audio/android/model/`, and `:audio:android` packs them after checking the two lines, so the app scores with the head (F50e, #115). To change the pin, rerun `train-and-eval.sh --final`, publish, and
 update both lines.

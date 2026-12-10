@@ -19,6 +19,7 @@ class EventLogTest {
         val events = listOf(
             StateTransition("ARMED", "ACQUISITION", "flag", 123L),
             DetectorScore("bell", 0.75, 9L),
+            DetectorModel("bell.stage1", "yamnet+head@d8c0a163"),
             DeviceInfo("Google", "Pixel", 34, "14", "0.1.0"),
             BatteryInfo(80, true, 31.5),
             ExitRecord("ANR", 1, 100, 0, 5L, "x"),

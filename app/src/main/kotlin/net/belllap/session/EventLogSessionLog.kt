@@ -1,6 +1,7 @@
 package net.belllap.session
 
 import net.belllap.audio.bell.BellTrace
+import net.belllap.core.log.DetectorModel
 import net.belllap.core.log.DetectorScore
 import net.belllap.core.log.EventLog
 import net.belllap.core.statemachine.Event
@@ -29,6 +30,11 @@ class EventLogSessionLog(private val log: EventLog) : SessionLog {
                 Timber.i("Bell detected at %d ms (%s, %d hits)", trace.ptsNs / NS_PER_MS, trace.reason, trace.hits)
             }
         }
+    }
+
+    override fun bellClassifier(name: String) {
+        log.log(DetectorModel("bell.stage1", name))
+        Timber.i("Bell stage 1 for this STANDBY: %s", name)
     }
 
     override fun flagDetector(name: String) {

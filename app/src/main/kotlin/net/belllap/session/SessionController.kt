@@ -61,6 +61,9 @@ interface SessionLog {
 
     fun bell(trace: BellTrace)
 
+    /** The stage 1 bell classifier STANDBY listens with (YAMNet, the trained head or none), each time it starts. */
+    fun bellClassifier(name: String)
+
     /** The flag detector an armed session runs (the F35 model or the F16 texture fallback), once per session. */
     fun flagDetector(name: String)
 
@@ -434,8 +437,10 @@ class SessionController(
             try {
                 val stage1 = classifier()
                 mutableBell.value = mutableBell.value.copy(classifier = stage1.name)
+                log.bellClassifier(stage1.name)
                 val audio = openAudio()
-                val detector = BellDetector(audio.sampleRate, stage1, BellDetectorConfig.forSensitivity(sensitivity)) {
+                val config = BellDetectorConfig.forSensitivity(sensitivity, stage1)
+                val detector = BellDetector(audio.sampleRate, stage1, config) {
                     log.bell(it)
                     if (it is BellTrace.Scored) mutableBell.value = mutableBell.value.copy(lastScore = it.score)
                 }

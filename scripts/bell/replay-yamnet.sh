@@ -8,17 +8,26 @@
 # 4. with --head FILE (a bell_head.json, F50d) the replay also scores the embeddings with the head and prints the base and
 #    head metrics side by side (metrics-yamnet.json and metrics-head.json); both must hold testing/thresholds.json.
 #    The head needs the two-output model, so --head and BELL_BASE_MODEL=1 do not mix.
-# Usage: scripts/bell/replay-yamnet.sh [--head bell_head.json]   (needs python3 with venv, and network for pip and the model)
+# 5. with --real the same cycle runs on the real fixtures (:testing:harness:replayReal, report only; F50e), which
+#    scripts/fixtures/fetch.sh puts under testing/fixtures/real/. Without them replayReal prints SKIPPED.
+# Usage: scripts/bell/replay-yamnet.sh [--real] [--head bell_head.json]
+#   (needs python3 with venv, and network for pip and the model)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 HEAD=""
-if [ "${1:-}" = "--head" ]; then
-  HEAD="$(realpath "${2:?--head needs the bell_head.json path}")"
-  [ -z "${BELL_BASE_MODEL:-}" ] || { echo "--head needs the two-output model; unset BELL_BASE_MODEL" >&2; exit 2; }
-elif [ $# -gt 0 ]; then
-  echo "usage: $0 [--head bell_head.json]" >&2; exit 2
-fi
+TASK=replay
 WORK=testing/harness/build/yamnet
+WINDOWS=windows
+SCORES=scores.json
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --head)
+      HEAD="$(realpath "${2:?--head needs the bell_head.json path}")"; shift 2
+      [ -z "${BELL_BASE_MODEL:-}" ] || { echo "--head needs the two-output model; unset BELL_BASE_MODEL" >&2; exit 2; } ;;
+    --real) TASK=replayReal; WINDOWS=windows-real; SCORES=scores-real.json; shift ;;
+    *) echo "usage: $0 [--real] [--head bell_head.json]" >&2; exit 2 ;;
+  esac
+done
 mkdir -p "$WORK"
 prop() { grep "^belllap.yamnet.$1=" gradle.properties | cut -d= -f2-; }
 MODEL="$WORK/yamnet.tflite"
@@ -41,7 +50,12 @@ if [ -n "$HEAD" ]; then
   have="$(sha256sum "$MODEL" | cut -d' ' -f1)"
   [ "$want" = "$have" ] || { echo "head was trained on model $want, but $MODEL is $have" >&2; exit 1; }
 fi
-rm -rf "$WORK/windows"
-./gradlew :testing:harness:replay -Pbell.dump="$PWD/$WORK/windows" --console=plain -q
-"$WORK/venv/bin/python" -I scripts/bell/yamnet_score.py "$MODEL" "$WORK/windows" "$WORK/scores.json" 2>&1 | grep -v "^INFO:"
-./gradlew :testing:harness:replay -Pbell.scores="$PWD/$WORK/scores.json" ${HEAD:+-Pbell.head="$HEAD"} --console=plain -q
+# The dump dir is not a task output, so the dump runs with --rerun: an up-to-date replay would dump nothing.
+rm -rf "${WORK:?}/$WINDOWS"
+./gradlew ":testing:harness:$TASK" --rerun -Pbell.dump="$PWD/$WORK/$WINDOWS" --console=plain -q
+if [ -z "$(ls "$WORK/$WINDOWS" 2>/dev/null)" ]; then
+  echo "SKIPPED: no windows to score (no fixtures under $TASK). Result: inconclusive."
+  exit 0
+fi
+"$WORK/venv/bin/python" -I scripts/bell/yamnet_score.py "$MODEL" "$WORK/$WINDOWS" "$WORK/$SCORES" 2>&1 | grep -v "^INFO:"
+./gradlew ":testing:harness:$TASK" -Pbell.scores="$PWD/$WORK/$SCORES" ${HEAD:+-Pbell.head="$HEAD"} --console=plain -q

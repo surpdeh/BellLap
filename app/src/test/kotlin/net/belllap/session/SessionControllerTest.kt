@@ -4,6 +4,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
@@ -13,11 +14,14 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import net.belllap.audio.bell.AcceptAllClassifier
+import net.belllap.audio.bell.BellClassifier
 import net.belllap.audio.bell.BellTrace
+import net.belllap.audio.bell.YamnetClassMap
 import net.belllap.audio.source.AudioSource
 import net.belllap.audio.source.PcmAudioSource
 import net.belllap.audio.source.PcmChunk
 import net.belllap.core.model.AcquisitionSink
+import net.belllap.core.model.BellSensitivity
 import net.belllap.core.model.CaptureSettings
 import net.belllap.core.model.CrossingSource
 import net.belllap.core.model.FinishLine
@@ -60,6 +64,7 @@ class SessionControllerTest {
     private var opened = 0
     private val beeps = FakeBeepSink()
     private val flagLog = Collections.synchronizedList(ArrayList<String>())
+    private val stage1Log = Collections.synchronizedList(ArrayList<String>())
 
     private val log = object : SessionLog {
         override fun transition(from: State, to: State, trigger: String) {
@@ -68,6 +73,10 @@ class SessionControllerTest {
 
         override fun bell(trace: BellTrace) {
             traces += trace
+        }
+
+        override fun bellClassifier(name: String) {
+            stage1Log += name
         }
 
         override fun flagDetector(name: String) {
@@ -85,6 +94,7 @@ class SessionControllerTest {
         nowMs: () -> Long = { clockMs },
         flag: () -> LiveFlagDetector = { NO_FLAG },
         flagExecutor: Executor = Executor { it.run() },
+        classifier: () -> BellClassifier = { AcceptAllClassifier },
     ) = SessionController(
         scope = scope,
         nowMs = nowMs,
@@ -92,7 +102,7 @@ class SessionControllerTest {
             opened++
             audio
         },
-        classifier = { AcceptAllClassifier },
+        classifier = classifier,
         log = log,
         beeps = beeps,
         sink = sink,
@@ -150,6 +160,29 @@ class SessionControllerTest {
         assertTrue(traces.any { it is BellTrace.Detected })
         assertFalse("listening stops once armed", c.bell.value.listening)
         assertEquals("stage0-only", c.bell.value.classifier)
+        assertEquals(listOf("stage0-only"), stage1Log.toList())
+    }
+
+    @Test
+    fun standbyScoresAtTheClassifiersOwnOperatingPoint() = runBlocking {
+        // 0.5 passes the base MEDIUM threshold (0.1); the head-like classifier's own MEDIUM point (0.6) rejects it.
+        val headLike = object : BellClassifier {
+            override val windowSamples = YamnetClassMap.WINDOW_SAMPLES
+            override val name = "yamnet+head@test"
+            override val operatingPoints = BellSensitivity.entries.associateWith { 0.6f }
+
+            override fun bellScore(window: FloatArray) = 0.5f
+        }
+        val audio = Fixtures.race().audio!!
+        val c = controller(PcmAudioSource(audio.samples, audio.sampleRate, 20), classifier = { headLike })
+        c.updateSettings(CaptureSettings(bellSensitivity = BellSensitivity.MEDIUM))
+        c.standby()
+        val scored = withTimeout(30_000) {
+            while (traces.none { it is BellTrace.Scored }) delay(10)
+            traces.filterIsInstance<BellTrace.Scored>().first()
+        }
+        assertFalse("scored at the classifier's 0.6, not the base 0.1", scored.hit)
+        assertEquals(listOf("yamnet+head@test"), stage1Log.toList())
     }
 
     @Test

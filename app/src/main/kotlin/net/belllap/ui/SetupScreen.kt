@@ -352,6 +352,7 @@ fun SettingsOverlay(
                     modifier = Modifier.testTag(TestTags.SELF_TEST_BUTTON),
                 ) { Text("Run self-test") }
             }
+            SettingsSection("About") { AboutNotices() }
         }
     }
 }

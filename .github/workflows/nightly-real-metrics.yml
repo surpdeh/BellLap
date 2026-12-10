@@ -26,8 +26,25 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.FIXTURES_S3_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.FIXTURES_S3_SECRET_ACCESS_KEY }}
         run: scripts/fixtures/fetch.sh
+      - name: Fetch the bell model (skips if the variables or secrets are absent)
+        env:
+          FIXTURES_S3_BUCKET: ${{ vars.FIXTURES_S3_BUCKET }}
+          FIXTURES_S3_ENDPOINT: ${{ vars.FIXTURES_S3_ENDPOINT }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.FIXTURES_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.FIXTURES_S3_SECRET_ACCESS_KEY }}
+        run: scripts/bell/fetch-model.sh
       - name: Replay real fixtures
         run: ./gradlew :testing:harness:replayReal | tee real-metrics.txt
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      # F50e: the bell cascade on the real fixtures with real YAMNet scores, base and (when fetched) the bell head side
+      # by side. It writes real-metrics.json again, now with YAMNet stage 1, plus real-metrics-head.json.
+      - name: Replay real fixtures with YAMNet and the bell head
+        run: |
+          head=audio/android/model/bell_head.json
+          if [ -f "$head" ]; then set -- --head "$head"; fi
+          scripts/bell/replay-yamnet.sh --real "$@" | tee real-metrics-yamnet.txt
       - name: Summary
         run: |
           {
@@ -35,8 +52,12 @@ jobs:
             echo '```'
             cat real-metrics.txt
             echo '```'
+            echo "### Real-fixture bell metrics, base YAMNet and the bell head"
+            echo '```'
+            grep -E '^(---|bell stage 1|bell metric|SKIPPED)|[.]bell[.]' real-metrics-yamnet.txt || true
+            echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v5
         with:
           name: real-metrics
-          path: testing/harness/build/reports/real-metrics.json
+          path: testing/harness/build/reports/real-metrics*.json

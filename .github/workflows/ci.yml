@@ -45,6 +45,16 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.FIXTURES_S3_SECRET_ACCESS_KEY }}
         run: scripts/flag/fetch-model.sh
 
+      # F50e: the bell head (yamnet_emb.tflite and bell_head.json) also lives in the private bucket. Without the secrets
+      # (forks) the step prints SKIPPED and the app builds with base YAMNet and the bell-family rule.
+      - name: Fetch the bell model
+        env:
+          FIXTURES_S3_BUCKET: ${{ vars.FIXTURES_S3_BUCKET }}
+          FIXTURES_S3_ENDPOINT: ${{ vars.FIXTURES_S3_ENDPOINT }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.FIXTURES_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.FIXTURES_S3_SECRET_ACCESS_KEY }}
+        run: scripts/bell/fetch-model.sh
+
       - name: Lint, unit tests, screenshots, assemble
         # Task lists live in scripts/ci/gradle-checks.txt so tier1.sh and precheck.sh run the same checks.
         run: |
@@ -64,9 +74,13 @@ jobs:
         with:
           python-version: '3.12'
 
+      # With the fetched head, the run prints base YAMNet and head metrics side by side (metrics-yamnet.json and
+      # metrics-head.json), and the evidence comment tabulates both.
       - name: Bell metrics with YAMNet stage 1 (synthetic fixtures)
         if: hashFiles('scripts/bell/replay-yamnet.sh') != ''
-        run: scripts/bell/replay-yamnet.sh
+        run: |
+          head=audio/android/model/bell_head.json
+          if [ -f "$head" ]; then scripts/bell/replay-yamnet.sh --head "$head"; else scripts/bell/replay-yamnet.sh; fi
 
       - name: Test summary
         if: always()
@@ -125,6 +139,16 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.FIXTURES_S3_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.FIXTURES_S3_SECRET_ACCESS_KEY }}
         run: scripts/flag/fetch-model.sh
+
+      # F50e: the bell head (yamnet_emb.tflite and bell_head.json) also lives in the private bucket. Without the secrets
+      # (forks) the step prints SKIPPED and the app builds with base YAMNet and the bell-family rule.
+      - name: Fetch the bell model
+        env:
+          FIXTURES_S3_BUCKET: ${{ vars.FIXTURES_S3_BUCKET }}
+          FIXTURES_S3_ENDPOINT: ${{ vars.FIXTURES_S3_ENDPOINT }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.FIXTURES_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.FIXTURES_S3_SECRET_ACCESS_KEY }}
+        run: scripts/bell/fetch-model.sh
 
       - name: Enable KVM
         run: |
