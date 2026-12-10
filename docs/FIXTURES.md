@@ -123,6 +123,42 @@ Findings on first replay (report only, not gating). None of these clips were in 
 - F16 reports a flag on both bell laps, which in ARMED would start the finish acquisition a lap early. Its boxes on the finishes are mostly on something else.
 - The model fires on both finishes within its 0.5 s onset and stays silent on both bell laps. The hanging B-grade flag is found on half its keyframes, and the sighting drops out between them, so `iou` is low.
 
+### `youtube_bell`: hand bell, 5.0 s, one episode at 0.4 s
+
+A 5.0 s clip of 16 kHz mono with one bell episode that starts at 0.4 s (`bellOnsetsNs` is `[400000000]`). It lives in the private bucket under `golden/youtube_bell/`, as the name says from a video.
+
+**Open, the operator must fill these in before the clip trains a shipped model (F50b, issue #112):**
+
+- **Source URL:** not recorded in the repository.
+- **Licence and consent:** not recorded. If the licence does not allow training, drop `youtube_bell` from `bells` in `ml/bell/dataset.json`. The set then trains on `bell_close_fr107` plus synthetic bells, as the F50 plan says.
+- **How it was cut:** the clip is rebuilt with `scripts/fixtures/clip-bell.sh INPUT START_S 5.0 youtube_bell 0.4`. `START_S` is not recorded either.
+
+The trained head is stored in the private bucket like F35's model, never in the repo.
+
+### `ecc_a_bell_lap` and `ecc_b_bell_lap`: the bell as the Android device records it
+
+Two phone recordings of the bell lap at the ECC race of 2026-12-09, from `source/ECC A Grade Bell Lap 2026-12-09.mp4` and `source/ECC B Grade Bell Lap 2026-12-09.mp4` in the private bucket. Each is the whole audio track, 16 kHz mono (`ffmpeg -ac 1 -ar 16000`), with race noise around the bell. Both are real captures, so the bell sits in real background.
+
+| Clip | Length | Bell | Strikes | Notes |
+| --- | --- | --- | --- | --- |
+| `ecc_a_bell_lap` | 8.7 s | 1.0 s to 4.3 s | 23 | race noise throughout |
+| `ecc_b_bell_lap` | 13.1 s | 7.0 s to 10.7 s | 27 | a person speaks close to the device; the first 6.5 s are speech and race noise with no bell, used as a negative |
+
+`bellOnsetsNs` come from a high-band (2 to 7.5 kHz) spectral-flux peak picker, checked against the spectrogram by eye. They are strike times to within about 20 ms, not hand-labelled to the sample. They live in the private bucket under `golden/<name>/` as `<name>.wav` and `labels.json` (uploaded 2026-12-10, checksums verified), and `scripts/fixtures/fetch.sh` puts them in the gitignored `testing/fixtures/real/`. Consent and licence: recorded by the operator, not in the repo.
+
+### Bell training set (F50b)
+
+`ml/bell/dataset.py` mixes the bells above over background sound and embeds each window with the two-output YAMNet. It needs the real bells (`scripts/fixtures/fetch.sh`), the backgrounds and FSD50K:
+
+```bash
+./gradlew :testing:fixtures:bellBackgrounds                 # AmbienceStream seeds and whistle, clap and horn clips, to build/bell-backgrounds/
+python3 ml/bell/fsd50k.py                                   # FSD50K eval split from zenodo.org (6.3 GB, md5 checked, no-op on rerun), to build/fsd50k/
+python3 ml/bell/expose_embedding.py yamnet.tflite build/yamnet_emb.tflite
+python3 ml/bell/dataset.py --model build/yamnet_emb.tflite  # build/bell-dataset/{examples.parquet,manifest.json,inventory.png}
+```
+
+Splits are by source: FSD50K by uploader, ambience by seed, a positive by its background. `holdoutBell` only ever sits in `test`. A missing input makes `manifest.json` say `inconclusive`. Only CC0 and CC-BY FSD50K clips with no bell-family label are used, and `ml/bell/ATTRIBUTION.md` lists every CC-BY clip in the set. Nothing from `build/` is committed.
+
 ### `bell_close_fr107`: hand bell rung 1 to 2 m from the phone (issue #107)
 
 The `bell.wav` from field report `a1634251`, a Samsung SM-S908E on app 0.1.1-rc5. The reporter consented to its use as a fixture. The clip is 6.85 s of 16 kHz mono. The first 3.3 s holds voiced sound with harmonics near 150 Hz, which is probably speech. The bell starts at 3.35 s and rings to the end of the clip, struck about 18 times. Its partials are near 2.5, 4.3, 5.85 and 7.6 kHz. The phone was close, so the input reaches full scale: 10 samples clip, at 3.871 s and 6.135 to 6.141 s.

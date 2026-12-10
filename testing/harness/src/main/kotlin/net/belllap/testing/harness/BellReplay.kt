@@ -10,9 +10,12 @@ import net.belllap.audio.bell.AcceptAllClassifier
 import net.belllap.audio.bell.BellClassifier
 import net.belllap.audio.bell.BellDetector
 import net.belllap.audio.bell.BellDetectorConfig
+import net.belllap.audio.bell.BellHead
 import net.belllap.audio.bell.BellTrace
+import net.belllap.audio.bell.HeadBellClassifier
 import net.belllap.audio.bell.YamnetClassMap
 import net.belllap.audio.source.PcmChunk
+import net.belllap.core.model.BellSensitivity
 import net.belllap.testing.fixtures.AmbienceStream
 import java.io.File
 import java.nio.ByteBuffer
@@ -91,10 +94,17 @@ sealed interface Stage1 {
         }
     }
 
-    /** Bell-family scores from `yamnet_score.py`: `{"labels": [...], "scores": {key: [521 floats]}}`. */
-    class Precomputed(file: File) : Stage1 {
+    /**
+     * Scores from `yamnet_score.py`:
+     * `{"labels": [...521], "scores": {key: [521 floats]}, "embeddings": {key: [1024 floats]}}`.
+     * Without [headFile] the score is YAMNet's bell-family maximum. With it (`-Pbell.head=FILE`, a `bell_head.json`)
+     * the head scores the window's embedding and its operating points set the detector thresholds.
+     */
+    class Precomputed(private val file: File, private val headFile: File? = null) : Stage1 {
         private val map: YamnetClassMap
         private val scores: Map<String, Float>
+        private val embeddings: Map<String, FloatArray>
+        private val head: BellHead? = headFile?.let { BellHead.parse(it.readText()) }
 
         init {
             val doc = Json.parseToJsonElement(file.readText()) as JsonObject
@@ -102,17 +112,43 @@ sealed interface Stage1 {
             scores = (requireNotNull(doc["scores"]) as JsonObject).mapValues { (_, v) ->
                 map.bellScore((v as JsonArray).map { it.jsonPrimitive.float }.toFloatArray())
             }
+            val raw = doc["embeddings"] as? JsonObject
+            require(head == null || raw != null) {
+                "${file.path} has no embeddings; rerun scripts/bell/replay-yamnet.sh with the two-output model"
+            }
+            embeddings = if (head == null) emptyMap() else raw!!.mapValues { (_, v) ->
+                (v as JsonArray).map { it.jsonPrimitive.float }.toFloatArray()
+            }
         }
 
-        override val label = "YAMNet (precomputed by scripts/bell/yamnet_score.py)"
+        val hasHead get() = head != null
 
-        override fun classifier() = object : BellClassifier {
-            override val windowSamples = YamnetClassMap.WINDOW_SAMPLES
-            override val name = "yamnet-precomputed"
-
-            override fun bellScore(window: FloatArray): Float = scores[windowKey(window)]
-                ?: error("no YAMNet score for window ${windowKey(window)}; rerun scripts/bell/replay-yamnet.sh")
+        override val label = if (head == null) {
+            "YAMNet (precomputed by scripts/bell/yamnet_score.py)"
+        } else {
+            "YAMNet + head ${headFile!!.name} (embeddings precomputed by scripts/bell/yamnet_score.py)"
         }
+
+        /** The same scores without the head: the baseline of a side-by-side run. */
+        fun withoutHead() = if (head == null) this else Precomputed(file)
+
+        override fun classifier(): BellClassifier = if (head == null) {
+            object : BellClassifier {
+                override val windowSamples = YamnetClassMap.WINDOW_SAMPLES
+                override val name = "yamnet-precomputed"
+
+                override fun bellScore(window: FloatArray): Float = scores[windowKey(window)] ?: missing(window)
+            }
+        } else {
+            HeadBellClassifier(
+                embed = { w -> embeddings[windowKey(w)] ?: missing(w) },
+                head = head,
+                name = "yamnet-precomputed+head",
+            )
+        }
+
+        private fun missing(window: FloatArray): Nothing =
+            error("no YAMNet score for window ${windowKey(window)}; rerun scripts/bell/replay-yamnet.sh")
     }
 
     companion object {
@@ -135,9 +171,10 @@ sealed interface Stage1 {
         /** From system properties set by the Gradle `replay` task (`-Pbell.dump=dir` or `-Pbell.scores=file`). */
         fun fromSystemProperties(): Stage1 {
             val scores = System.getProperty("belllap.bell.scores")?.takeIf { it.isNotBlank() }
+            val head = System.getProperty("belllap.bell.head")?.takeIf { it.isNotBlank() }
             val dump = System.getProperty("belllap.bell.dump")?.takeIf { it.isNotBlank() }
             return when {
-                scores != null -> Precomputed(File(scores))
+                scores != null -> Precomputed(File(scores), head?.let(::File))
                 dump != null -> Dump(File(dump))
                 else -> Off
             }
@@ -146,7 +183,7 @@ sealed interface Stage1 {
 }
 
 /** Runs the bell cascade over audio and records what it did. */
-class BellRun(stage1: Stage1, config: BellDetectorConfig = BellDetectorConfig(), sampleRate: Int = 16_000) {
+class BellRun(stage1: Stage1, config: BellDetectorConfig? = null, sampleRate: Int = 16_000) {
     val detectionsNs = ArrayList<Long>()
 
     /** One CSV row per stage event: `kind,pts_ms,detail`. */
@@ -157,7 +194,14 @@ class BellRun(stage1: Stage1, config: BellDetectorConfig = BellDetectorConfig(),
         private set
     var samples = 0L
         private set
-    private val detector = BellDetector(sampleRate, stage1.classifier(), config) {
+    private val classifier = stage1.classifier()
+
+    // MEDIUM is the default config; a classifier with operating points (the head) sets its own threshold.
+    private val detector = BellDetector(
+        sampleRate,
+        classifier,
+        config ?: BellDetectorConfig.forSensitivity(BellSensitivity.MEDIUM, classifier),
+    ) {
         when (it) {
             is BellTrace.Candidate -> {
                 candidates++
@@ -181,6 +225,21 @@ class BellRun(stage1: Stage1, config: BellDetectorConfig = BellDetectorConfig(),
 }
 
 private fun ms(ns: Long) = "%.0f".format(ns / 1e6)
+
+/** The stage 1 passes one replay reports: the base YAMNet scores and, with `-Pbell.head`, the head beside them. */
+fun Stage1.passes(): List<Pair<String, Stage1>> = when {
+    this is Stage1.Precomputed && hasHead -> listOf("-yamnet" to withoutHead(), "-head" to this)
+    this is Stage1.Precomputed -> listOf("-yamnet" to this)
+    else -> listOf("" to this)
+}
+
+/** Prints the `bell.*` metrics of a base and a head pass side by side, one row per metric. */
+fun printBellComparison(base: Map<String, Double>, head: Map<String, Double>) {
+    println("%-48s %10s %10s".format("bell metric", "yamnet", "head"))
+    base.keys.filter { ".bell." in it }.sorted().forEach { k ->
+        println("%-48s %10.3f %10.3f".format(k, base.getValue(k), head[k] ?: Double.NaN))
+    }
+}
 
 /** Long no-bell runs over [AmbienceStream], one stream per hour, in parallel. */
 object AmbienceReplay {

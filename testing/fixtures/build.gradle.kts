@@ -17,3 +17,11 @@ tasks.register<JavaExec>("generateFixtures") {
     mainClass.set("net.belllap.testing.fixtures.GenerateFixturesKt")
     args(layout.projectDirectory.dir("generated").asFile.absolutePath)
 }
+
+tasks.register<JavaExec>("bellBackgrounds") {
+    group = "verification"
+    description = "Writes AmbienceStream seeds and whistle, clap and horn clips for the bell training set (F50b) to build/bell-backgrounds/."
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("net.belllap.testing.fixtures.BellBackgroundsKt")
+    args(rootProject.layout.buildDirectory.dir("bell-backgrounds").get().asFile.absolutePath)
+}

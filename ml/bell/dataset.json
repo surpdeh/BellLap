@@ -1,0 +1,22 @@
+{
+  "seed": 50,
+  "bells": ["youtube_bell", "ecc_a_bell_lap", "ecc_b_bell_lap", "bell_close_fr107"],
+  "holdoutBell": "ecc_b_bell_lap",
+  "extra": [],
+  "speechBeforeBellS": {"bell_close_fr107": 3.3, "ecc_b_bell_lap": 6.5},
+  "speechWindows": 12,
+  "snrDb": [20, 10, 5, 0, -5],
+  "positivesPerSnr": 100,
+  "strikeOffsetS": [0.05, 0.45],
+  "gainDb": [-12, 6],
+  "clipProbability": 0.3,
+  "clipDriveDb": [6, 18],
+  "reverbProbability": 0.5,
+  "rt60S": [0.1, 0.6],
+  "fsd50kWindowsPerClip": {"train": 2, "val": 8, "test": 8},
+  "ambienceWindowsPerSeed": 60,
+  "ambienceTestSeeds": [106],
+  "ambienceValSeeds": [105],
+  "distractorWindowsPerFile": 2,
+  "split": {"train": 0.7, "val": 0.15, "test": 0.15}
+}

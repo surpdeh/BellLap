@@ -40,8 +40,15 @@ data class BellDetectorConfig(
         const val BAND_LOW_HZ = 1500.0
         const val BAND_HIGH_HZ = 8000.0
 
+        /** The config for [s]; the score threshold is [classifier]'s operating point for [s] when it has one. */
+        fun forSensitivity(s: BellSensitivity, classifier: BellClassifier? = null): BellDetectorConfig {
+            val config = byLevel(s)
+            val point = classifier?.operatingPoints?.get(s) ?: return config
+            return config.copy(scoreThreshold = point)
+        }
+
         @Suppress("MagicNumber")
-        fun forSensitivity(s: BellSensitivity): BellDetectorConfig = when (s) {
+        private fun byLevel(s: BellSensitivity): BellDetectorConfig = when (s) {
             BellSensitivity.LOW -> BellDetectorConfig(
                 prominenceDb = 18.0,
                 scoreThreshold = 0.3f,

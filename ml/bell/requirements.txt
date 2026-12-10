@@ -1,2 +1,6 @@
 ai-edge-litert==2.3.0
 numpy<3
+pyarrow
+pillow
+scipy
+scikit-learn==1.9.1
