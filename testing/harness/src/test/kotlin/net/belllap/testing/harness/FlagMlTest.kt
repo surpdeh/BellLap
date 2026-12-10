@@ -1,6 +1,7 @@
 package net.belllap.testing.harness
 
 import net.belllap.testing.fixtures.BoxLabel
+import net.belllap.testing.fixtures.DistractorLabel
 import net.belllap.testing.fixtures.FixtureWriter
 import net.belllap.testing.fixtures.Fixtures
 import net.belllap.testing.fixtures.Labels
@@ -156,6 +157,17 @@ class FlagMlTest {
         assertEquals(0.0, confirmed.getValue("banner.flag_ml.false_visible_ms"), 0.0)
         val alone = ReplayRunner.run(root, names, flagMl = FlagMl(dumps, MlFlagConfig(confirm = false)))
         assertTrue(alone.getValue("banner.flag_ml.false_visible_ms") > 0.0)
+    }
+
+    @Test
+    fun aFurledFlagClipIsScoredAsAFlagNegativeAndAnUnmarkedOneIsNot() {
+        val (root, _) = fixtures()
+        val file = File(root, "banner/${Labels.FILE_NAME}")
+        val banner = Labels.load(file)
+        file.writeText(banner.copy(distractors = listOf(DistractorLabel(Labels.FURLED_FLAG_KIND, 0L))).encode())
+        assertTrue(ReplayRunner.run(root, listOf("banner")).containsKey("banner.flag.false_visible_ms"))
+        file.writeText(banner.copy(distractors = emptyList()).encode())
+        assertTrue(ReplayRunner.run(root, listOf("banner")).keys.none { ".flag." in it })
     }
 
     private companion object {

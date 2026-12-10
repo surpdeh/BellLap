@@ -23,6 +23,7 @@ scripts/fixtures/fetch.sh            # into testing/fixtures/real/ (gitignored)
 ./gradlew :testing:harness:replayReal
 ```
 
+- With a Cloudflare API token instead of an S3 key pair, set `FIXTURES_CF_ACCOUNT` (the account id in the endpoint host) and the script reads the bucket through the REST API (`scripts/fixtures/r2api.py`, which also uploads new fixtures with `put` and never overwrites). The cloud container's proxy adds the token.
 - Without credentials the script prints `SKIPPED` and exits 0.
 - With no fixtures present, `replayReal` writes `build/reports/real-metrics.json` with `"status": "skipped"`. Treat that as **inconclusive**, never as a pass.
 - The nightly workflow `nightly-real-metrics.yml` reads two repository **variables** (Settings → Secrets and variables → Actions → Variables) and two repository **secrets**:
@@ -96,6 +97,31 @@ Findings on first replay (report only, not gating):
 - **Crossings:** timing is good (`recall` 1.0, max error 1 frame), but the detector over-counts badly (`precision` 0.10, refined 0.14). Riders near the camera are huge, and their legs, wheels and arms each reach the line strip separately.
 - **Label accuracy:** the camera is not on the line. For near riders the wheel's contact with the road is below the frame, so crossings 27, 78 and 80 are extrapolated (±2 frames). Crossing 87 is seen directly (±1).
 - **Not used:** A-grade source 200-404. The camera pans about 65 px, and band stabilisation lets the line wander 30-40 px through parallax. `--track-line` follows yellow paint and loses this white line. That part holds a mid-road crossing at source 258 and far riders at 326-350, so a white-line tracker would add them. From 340 the camera tilts down to the road.
+
+### `ecc_*_flag`, `ecc_*_noflag`: A- and B-grade finish and bell lap, one day (issue #29)
+
+Four handheld phone clips filmed on 2026-12-09 at the same venue as issue #92, all 848x478 at about 29.8 fps (VFR; `labels.json` uses the nominal 29.833). The two officials sit and stand on the far verge by the painted double line, with dense bush behind. Bucket keys are `source/ECC {A,B} Grade {Finish,Bell Lap} 2026-12-09.mp4`. Specs: `testing/fixtures/real-specs/ecc_{agrade,bgrade}_{finish_flag,bell_noflag}.json`.
+
+| Fixture | Frames | Labels | Use |
+|---|---|---|---|
+| `ecc_agrade_finish_flag` | all 372 | `flagIntervals` [0, 372); 19 `flagBoxes` | Must fire. Small flag (25-73 px wide), waved high, then held hanging from 140 to 310. A rider fills the lower left of most frames |
+| `ecc_bgrade_finish_flag` | all 139 | `flagIntervals` [0, 139); 13 `flagBoxes` | Must fire. The flag is unfurled but hangs beside the official and is never waved (15-38 by 60-74 px). Riders hide it at 30-55 |
+| `ecc_agrade_bell_noflag` | all 259 | `distractors` `furled_flag` | Must not fire. The flag is furled on its stick next to the lap board |
+| `ecc_bgrade_bell_noflag` | all 390 | `distractors` `furled_flag` | Must not fire. The flag is rolled up at the official's hip, so scraps of chequer show; a bunch passes from 60 to 320 |
+
+A `furled_flag` distractor (`Labels.FURLED_FLAG_KIND`) marks a clip with no flag interval as a flag negative: the harness then scores the flag detectors on it, and any reported flag counts in `flag.false_visible_ms`. The bell on the bell lap clips' audio is its own pair of fixtures, `ecc_a_bell_lap` and `ecc_b_bell_lap`.
+
+Findings on first replay (report only, not gating). None of these clips were in the shipped model's (`fc6d1db1`) training data, so its numbers are held out:
+
+| Fixture | F16 | F35 model (`flag_ml`) |
+|---|---|---|
+| `ecc_agrade_finish_flag` | `iou` 0.18, `box_recall` 0.05, `box_precision` 0.33 | `iou` 0.86, `box_recall` 0.89, `box_precision` 1.0, first sighting 0.5 s |
+| `ecc_bgrade_finish_flag` | `iou` 0.54, `box_recall` 0.08, `box_precision` 0.14 | `iou` 0.17, `box_recall` 0.46, `box_precision` 1.0, first sighting 0.5 s |
+| `ecc_agrade_bell_noflag` | `false_visible_ms` 2112 | `false_visible_ms` 0 |
+| `ecc_bgrade_bell_noflag` | `false_visible_ms` 9855 | `false_visible_ms` 0 |
+
+- F16 reports a flag on both bell laps, which in ARMED would start the finish acquisition a lap early. Its boxes on the finishes are mostly on something else.
+- The model fires on both finishes within its 0.5 s onset and stays silent on both bell laps. The hanging B-grade flag is found on half its keyframes, and the sighting drops out between them, so `iou` is low.
 
 ### `bell_close_fr107`: hand bell rung 1 to 2 m from the phone (issue #107)
 

@@ -1,0 +1,109 @@
+{
+ "_source": "ECC B Grade Finish 2026-12-09.mp4 (bucket: source/ECC B Grade Finish 2026-12-09.mp4; issue #29; 848x478, ~29.8 fps VFR, 139 frames, 4.7 s)",
+ "_recipe": "scripts/fixtures/clip-video.py 'ECC B Grade Finish 2026-12-09.mp4' ecc_bgrade_finish_flag --spec testing/fixtures/real-specs/ecc_bgrade_finish_flag.json",
+ "_notes": [
+  "B-grade finish, same day and venue as ecc_agrade_finish_flag, filmed from behind a seated helper at the kerb table (helmet and table in the lower left).",
+  "The flag is unfurled but held hanging, not waved, beside the standing official for the whole clip: about 15-38 px wide and 60-74 px tall. It is the finish display all the same, so one interval covers the clip.",
+  "Riders cross close to the camera at 25-65 and from 105 and hide the flag at 30-55; those frames have no keyframe.",
+  "flagBoxes are hand keyframes every 10 frames where the flag is visible (source pixels, +-4 px), read at 3x."
+ ],
+ "flagFrames": [
+  [
+   0,
+   139
+  ]
+ ],
+ "flagBoxes": [
+  [
+   0,
+   474,
+   143,
+   19,
+   62
+  ],
+  [
+   10,
+   471,
+   143,
+   19,
+   62
+  ],
+  [
+   15,
+   470,
+   143,
+   20,
+   62
+  ],
+  [
+   20,
+   471,
+   143,
+   19,
+   62
+  ],
+  [
+   60,
+   477,
+   137,
+   15,
+   65
+  ],
+  [
+   70,
+   479,
+   133,
+   18,
+   67
+  ],
+  [
+   80,
+   488,
+   133,
+   15,
+   65
+  ],
+  [
+   90,
+   496,
+   133,
+   16,
+   65
+  ],
+  [
+   100,
+   500,
+   132,
+   20,
+   63
+  ],
+  [
+   110,
+   501,
+   130,
+   19,
+   65
+  ],
+  [
+   120,
+   502,
+   135,
+   32,
+   60
+  ],
+  [
+   130,
+   502,
+   123,
+   38,
+   74
+  ],
+  [
+   135,
+   514,
+   123,
+   35,
+   62
+  ]
+ ]
+}
