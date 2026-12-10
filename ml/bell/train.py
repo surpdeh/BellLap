@@ -7,9 +7,9 @@ with the better average precision on `val`, and picks three operating points on 
 The budget for a false bell is 5 per hour, so HIGH sits at the budget.
 Input standardisation is folded into the first layer, so the head is plain dense layers on the raw embedding.
 
-A `val` set of ~1,300 negative windows holds 0.35 h of audio, too little to count rates of 2 and 0.5 per hour. The points
-therefore come from a tail fit (peaks over threshold): the top 10% of the negative logits are modelled as an
-exponential tail, and the threshold is where that tail reaches the target rate. score.py reports the empirical count.
+The `val` set holds about 9,000 negative windows (2.4 h of audio, several windows per FSD50K clip). The points are counted
+directly on them: the lowest logit that lets at most rate x hours false positives through. 0.5 per hour allows one.
+Windows of one clip are correlated, so the count is a little noisier than that many independent windows.
 
 Usage: train.py --examples build/bell-dataset/examples.parquet --model build/yamnet_emb.tflite --out build/bell-head
 """
@@ -24,7 +24,6 @@ import numpy as np
 WINDOW_HOURS = 15600 / 16000 / 3600  # one window of audio, back to back
 POINTS = {"HIGH": 5.0, "MEDIUM": 2.0, "LOW": 0.5}  # false positives per hour of negative windows
 HIDDEN = 32
-TAIL = 0.10
 
 
 def load(path):
@@ -52,10 +51,12 @@ def fit_logreg(x, y, seed):
 
 
 def fit_mlp(x, y, seed):
+    # alpha 1.0: chosen on `val` over 0.01, 0.1, 1 and 10 and 5 seeds each. At 0.01 the recall at the MEDIUM point swung from
+    # 0.09 to 0.77 between seeds; at 1.0 it held 0.70 to 0.78 with the best mean AP.
     from sklearn.neural_network import MLPClassifier
     from sklearn.preprocessing import StandardScaler
     sc = StandardScaler().fit(x)
-    m = MLPClassifier(hidden_layer_sizes=(HIDDEN,), alpha=1e-2, max_iter=300, random_state=seed).fit(sc.transform(x), y)
+    m = MLPClassifier(hidden_layer_sizes=(HIDDEN,), alpha=1.0, max_iter=300, random_state=seed).fit(sc.transform(x), y)
     w1 = (m.coefs_[0] / sc.scale_[:, None]).T  # (HIDDEN, 1024)
     b1 = m.intercepts_[0] - (sc.mean_ / sc.scale_) @ m.coefs_[0]
     return [dense(w1, b1, "relu"), dense(m.coefs_[1].T, m.intercepts_[1], "sigmoid")]
@@ -85,17 +86,12 @@ def average_precision(y, s):
     return float(average_precision_score(y, s))
 
 
-def operating_points(neg_logits):
-    """Thresholds (logits) where the exponential tail of the negative logits hits each target rate."""
-    z = np.sort(np.asarray(neg_logits, dtype=np.float64))
-    u = z[int(len(z) * (1 - TAIL))]
-    excess = z[z > u] - u
-    beta = max(float(excess.mean()), 1e-6)
-    out = {}
-    for name, per_hour in POINTS.items():
-        p = per_hour * WINDOW_HOURS  # target fraction of negative windows
-        out[name] = float(u + beta * np.log(TAIL / p))
-    return out
+def operating_points(neg_scores, rates=POINTS):
+    """Thresholds counted directly on negative windows: the lowest score that lets at most `rate` false positives per
+    hour through, windows back to back. Works on logits and on base YAMNet scores alike (`score >= t` is a hit)."""
+    z = np.sort(np.asarray(neg_scores, dtype=np.float64))[::-1]
+    hours = len(z) * WINDOW_HOURS
+    return {name: float(np.nextafter(z[min(int(rate * hours), len(z) - 1)], np.inf)) for name, rate in rates.items()}
 
 
 def train(data, seed):

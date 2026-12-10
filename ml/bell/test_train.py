@@ -58,9 +58,13 @@ class TrainTest(unittest.TestCase):
         layers = train.fit_mlp(tr["embedding"], tr["label"], 0)
         self.assertEqual([(l["inputDim"], l["outputDim"]) for l in layers], [(1024, 32), (32, 1)])
 
-    def test_operating_points_order_by_rate(self):
-        z = np.random.default_rng(1).normal(size=2000)
+    def test_operating_points_count_false_positives_directly(self):
+        z = np.random.default_rng(1).normal(size=20000)  # 20 000 windows = 5.42 h
         p = train.operating_points(z)
+        hours = len(z) * train.WINDOW_HOURS
+        for name, rate in train.POINTS.items():
+            self.assertLessEqual(int((z >= p[name]).sum()), int(rate * hours), name)
+            self.assertGreater(int((z >= p[name]).sum()), int(rate * hours) - 2, name)  # and not far below it
         self.assertLess(p["HIGH"], p["MEDIUM"])
         self.assertLess(p["MEDIUM"], p["LOW"])  # fewer false alarms means a higher threshold
 

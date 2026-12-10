@@ -13,7 +13,7 @@
   "clipDriveDb": [6, 18],
   "reverbProbability": 0.5,
   "rt60S": [0.1, 0.6],
-  "fsd50kWindowsPerClip": 1,
+  "fsd50kWindowsPerClip": {"train": 2, "val": 8, "test": 8},
   "ambienceWindowsPerSeed": 60,
   "ambienceTestSeeds": [106],
   "ambienceValSeeds": [105],

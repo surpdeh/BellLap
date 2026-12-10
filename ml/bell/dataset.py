@@ -199,7 +199,7 @@ def build(cfg, embed, bg_dir, fsd_dir, real_dir, extra_dir, keep_audio=None):
         if src.kind == "ambience":
             n = cfg["ambienceWindowsPerSeed"]
         elif src.kind == "fsd50k":
-            n = cfg["fsd50kWindowsPerClip"]
+            n = cfg["fsd50kWindowsPerClip"][src.split]
         else:
             n = cfg["distractorWindowsPerFile"]
         for _ in range(n):

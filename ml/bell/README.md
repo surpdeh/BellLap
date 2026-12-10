@@ -32,13 +32,26 @@ Tests: `python3 -m unittest discover -s ml/bell -p 'test_*.py'`.
 `bell_head.json` has `yamnetSha256` (the `yamnet_emb.tflite` the embeddings came from), `datasetManifestSha256`,
 `layers` (dense, row-major `weights` of `outputDim × inputDim`, `bias`, `activation` `relu` or `sigmoid`; input
 standardisation is folded into layer 0) and the operating points LOW, MEDIUM and HIGH as logits (`operatingPointsLogit`,
-compare the pre-sigmoid output to these) and as probabilities. The points hold `val` negatives at 0.005, 0.02 and 0.05 false
-positives per hour, windows back to back. `val` is too small to count rates that low, so they come from an exponential tail
-fit of the negative logits; `score.md` reports what the held-out negatives did at those points.
+compare the pre-sigmoid output to these) and as probabilities. The points hold `val` negatives at 0.5, 2 and 5 false
+positives per hour, windows back to back. 5 per hour is the budget for a false bell moving the app to Armed (a lap-time timeout, #120,
+clears a false arm). They are counted directly on about 9,000 `val` negative windows (2.4 h; several windows per FSD50K clip).
 
 ## Decision rule
 
-Written before the first run. The head ships only if, on `test`: (1) recall on the held-out bell at MEDIUM is at least base
-YAMNet's at 0.1 plus 0.3, at 0 and 10 dB; (2) false alarms per hour are no higher than base on ambience, distractors and
-FSD50K; (3) the spread over 5 training seeds is smaller than the gap to base. If one fails, `score.md` says which, and the
-pipeline still lands. The operator reads `score.md` before a sha is pinned in the app.
+Written before the first run, amended once (2026-12-10) after the first runs. Ship the head only if, on `test`, for the held-out bell:
+(1) recall at MEDIUM is at least base YAMNet's recall **at an equal false-alarm rate** plus 0.3, at 0 and 10 dB;
+(2) false alarms per hour are no higher than base at 0.1 on ambience, distractors and FSD50K;
+(2b) head false alarms per hour are at most 5, the budget, on the same groups;
+(3) the spread over 5 training seeds is smaller than the gap to base.
+
+The amendment: rule 1 first compared the head at MEDIUM against base at its shipped 0.1 threshold. Base lets about 85 FSD50K false
+alarms per hour through at 0.1 and the head about 0.3 to 2, so the two were not at the same operating point. Base is now read at the
+threshold that gives the same `val` false-alarm rate as MEDIUM. `score.md` still prints the original reading as information. Rule 2b
+is new and applies the 5 per hour budget. The first runs had been seen when the rule changed, so confirm on a fresh recording
+(F50f) before the sha is pinned.
+
+Leave-one-bell-out: `scripts/bell/train-and-eval.sh --lobo` holds out each bell in turn (`dataset.py --holdout`) and `lobo.py`
+tabulates the rule per bell into `lobo.md`. The main run holds out `ecc_b_bell_lap`, the device recording with a close speaker.
+If a condition fails, `score.md` says which, and the pipeline still lands. The operator reads `score.md` before a sha is pinned.
+
+Training choices made on `val` only: the MLP's L2 `alpha` is 1.0 (0.01 swung recall between seeds from 0.09 to 0.77; 1.0 held 0.70 to 0.78).
