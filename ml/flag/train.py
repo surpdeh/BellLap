@@ -103,6 +103,8 @@ def main():
     ap.add_argument("--jitter", default="0.5,1.5", help="random scale range of the input pipeline")
     ap.add_argument("--calibration", type=int, default=300, help="images for int8 calibration")
     ap.add_argument("--seed", type=int, default=35)
+    ap.add_argument("--mean-rgb", type=float, default=127.0, help="input normalisation mean (experiment: 127.5)")
+    ap.add_argument("--stddev-rgb", type=float, default=128.0, help="input normalisation std (experiment: 127.5)")
     a = ap.parse_args()
 
     random.seed(a.seed)
@@ -125,7 +127,8 @@ def main():
     size = int(a.image_size) if a.image_size.isdigit() else a.image_size
     spec = Lite0FromCheckpoint(
         ckpt=a.ckpt, report_path=os.path.join(a.out, "restore.json"),
-        hparams={"image_size": size, "jitter_min": jmin, "jitter_max": jmax, "lr_warmup_epoch": 0.25},
+        hparams={"image_size": size, "jitter_min": jmin, "jitter_max": jmax, "lr_warmup_epoch": 0.25,
+                 "mean_rgb": a.mean_rgb, "stddev_rgb": a.stddev_rgb},
         model_dir=os.path.join(a.out, "model_dir"), epochs=a.epochs, batch_size=a.batch,
         var_freeze_expr=a.freeze or None, tf_random_seed=a.seed)
     chosen = set(ids)
@@ -143,7 +146,7 @@ def main():
                  export_format=[ExportFormat.TFLITE])
     report = {
         "holdout": sorted(holdout), "image_size": a.image_size, "epochs": a.epochs, "batch": a.batch, "freeze": a.freeze,
-        "jitter": [jmin, jmax], "seed": a.seed, "train_images": len(ids), "calibration_images": len(calib),
+        "jitter": [jmin, jmax], "seed": a.seed, "mean_rgb": a.mean_rgb, "stddev_rgb": a.stddev_rgb, "train_images": len(ids), "calibration_images": len(calib),
         "kinds": collections.Counter(s["kind"] for s in manifest["samples"] if s["id"] in chosen),
         "train_seconds": round(train_s, 1), "export_seconds": round(time.time() - t1, 1),
     }
