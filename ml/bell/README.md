@@ -55,3 +55,10 @@ tabulates the rule per bell into `lobo.md`. The main run holds out `ecc_b_bell_l
 If a condition fails, `score.md` says which, and the pipeline still lands. The operator reads `score.md` before a sha is pinned.
 
 Training choices made on `val` only: the MLP's L2 `alpha` is 1.0 (0.01 swung recall between seeds from 0.09 to 0.77; 1.0 held 0.70 to 0.78).
+
+## Pinned head
+
+`gradle.properties` pins `belllap.bellHead.sha256` and `belllap.bellModel.sha256` to the head trained on every bell (`--final`), kept in the
+private bucket at `models/bell/<first 8 hex of the head sha>/`. The operator read its `score.md` and accepted the amended rule on 2026-12-10.
+F50e (#115) fetches and packs it; until then nothing reads the two lines. To change the pin, rerun `train-and-eval.sh --final`, publish, and
+update both lines.
