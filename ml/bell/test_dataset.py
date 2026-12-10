@@ -44,7 +44,8 @@ def write(path, x):
 def world(root):
     rng = np.random.default_rng(1)
     real, bgs, fsd = root / "real", root / "bg", root / "fsd"
-    for name, onsets in (("youtube_bell", [0.4]), ("bell_close_fr107", [3.35, 3.5, 3.7])):
+    for name, onsets in (("youtube_bell", [0.4]), ("ecc_a_bell_lap", [1.0, 1.3]), ("ecc_b_bell_lap", [3.0, 3.3]),
+                         ("bell_close_fr107", [3.35, 3.5, 3.7])):
         write(real / name / f"{name}.wav", bell(5, onsets, rng))
         (real / name / "labels.json").write_text(json.dumps({"bellOnsetsNs": [int(o * 1e9) for o in onsets]}))
     index = []
@@ -115,8 +116,8 @@ class DatasetTest(unittest.TestCase):
         _, manifest, _ = run(self.root)
         by_snr = manifest["counts"]["bySnrDb"]
         for snr in ("+20", "+10", "+5", "+0", "-5"):
-            self.assertEqual(by_snr[snr], 2 * CFG["positivesPerSnr"])
-        self.assertEqual(manifest["counts"]["byLabel"]["1"], 5 * 2 * CFG["positivesPerSnr"])
+            self.assertEqual(by_snr[snr], len(CFG["bells"]) * CFG["positivesPerSnr"])
+        self.assertEqual(manifest["counts"]["byLabel"]["1"], 5 * len(CFG["bells"]) * CFG["positivesPerSnr"])
         self.assertEqual(manifest["status"], "complete")
 
     def test_every_cc_by_clip_used_is_in_attribution_and_no_other_licence_is(self):

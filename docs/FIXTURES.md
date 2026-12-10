@@ -109,9 +109,20 @@ A 5.0 s clip of 16 kHz mono with one bell episode that starts at 0.4 s (`bellOns
 
 The trained head is stored in the private bucket like F35's model, never in the repo.
 
+### `ecc_a_bell_lap` and `ecc_b_bell_lap`: the bell as the Android device records it
+
+Two phone recordings of the bell lap at the ECC race of 2026-12-09, from `source/ECC A Grade Bell Lap 2026-12-09.mp4` and `source/ECC B Grade Bell Lap 2026-12-09.mp4` in the private bucket. Each is the whole audio track, 16 kHz mono (`ffmpeg -ac 1 -ar 16000`), with race noise around the bell. Both are real captures, so the bell sits in real background.
+
+| Clip | Length | Bell | Strikes | Notes |
+| --- | --- | --- | --- | --- |
+| `ecc_a_bell_lap` | 8.7 s | 1.0 s to 4.3 s | 23 | race noise throughout |
+| `ecc_b_bell_lap` | 13.1 s | 7.0 s to 10.7 s | 27 | a person speaks close to the device; the first 6.5 s are speech and race noise with no bell, used as a negative |
+
+`bellOnsetsNs` come from a high-band (2 to 7.5 kHz) spectral-flux peak picker, checked against the spectrogram by eye. They are strike times to within about 20 ms, not hand-labelled to the sample. They live under `golden/<name>/` as `<name>.wav` and `labels.json` once the operator uploads them; until then they sit in the gitignored `testing/fixtures/real/`. Consent and licence: recorded by the operator, not in the repo.
+
 ### Bell training set (F50b)
 
-`ml/bell/dataset.py` mixes the two bells above over background sound and embeds each window with the two-output YAMNet. It needs the real bells (`scripts/fixtures/fetch.sh`), the backgrounds and FSD50K:
+`ml/bell/dataset.py` mixes the bells above over background sound and embeds each window with the two-output YAMNet. It needs the real bells (`scripts/fixtures/fetch.sh`), the backgrounds and FSD50K:
 
 ```bash
 ./gradlew :testing:fixtures:bellBackgrounds                 # AmbienceStream seeds and whistle, clap and horn clips, to build/bell-backgrounds/

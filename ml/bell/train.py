@@ -3,10 +3,11 @@
 
 Reads OUT/examples.parquet from dataset.py. Fits a logistic regression and a 1024->32->1 MLP on `train`, keeps the one
 with the better average precision on `val`, and picks three operating points on `val`:
-  HIGH 0.05, MEDIUM 0.02 and LOW 0.005 false positives per hour of negative windows (windows back to back, 0.975 s).
+  HIGH 5, MEDIUM 2 and LOW 0.5 false positives per hour of negative windows (windows back to back, 0.975 s).
+The budget for a false bell is 5 per hour, so HIGH sits at the budget.
 Input standardisation is folded into the first layer, so the head is plain dense layers on the raw embedding.
 
-A `val` set of ~1,300 negative windows holds 0.35 h of audio, too little to count a rate of 0.005 per hour. The points
+A `val` set of ~1,300 negative windows holds 0.35 h of audio, too little to count rates of 2 and 0.5 per hour. The points
 therefore come from a tail fit (peaks over threshold): the top 10% of the negative logits are modelled as an
 exponential tail, and the threshold is where that tail reaches the target rate. score.py reports the empirical count.
 
@@ -21,7 +22,7 @@ import sys
 import numpy as np
 
 WINDOW_HOURS = 15600 / 16000 / 3600  # one window of audio, back to back
-POINTS = {"HIGH": 0.05, "MEDIUM": 0.02, "LOW": 0.005}  # false positives per hour of negative windows
+POINTS = {"HIGH": 5.0, "MEDIUM": 2.0, "LOW": 0.5}  # false positives per hour of negative windows
 HIDDEN = 32
 TAIL = 0.10
 

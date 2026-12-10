@@ -1,9 +1,9 @@
 {
   "seed": 50,
-  "bells": ["youtube_bell", "bell_close_fr107"],
+  "bells": ["youtube_bell", "ecc_a_bell_lap", "ecc_b_bell_lap", "bell_close_fr107"],
   "holdoutBell": "bell_close_fr107",
   "extra": [],
-  "speechBeforeBellS": {"bell_close_fr107": 3.3},
+  "speechBeforeBellS": {"bell_close_fr107": 3.3, "ecc_b_bell_lap": 6.5},
   "speechWindows": 12,
   "snrDb": [20, 10, 5, 0, -5],
   "positivesPerSnr": 100,
