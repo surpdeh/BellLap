@@ -102,6 +102,48 @@ class HarnessTest {
     }
 
     @Test
+    fun precomputedWithAHeadScoresTheEmbeddingAndKeepsTheBaseline() {
+        val w = FloatArray(15_600) { (it % 5) / 10f }
+        val key = Stage1.windowKey(w)
+        val embedding = List(1024) { if (it == 0) "1.0" else "0.0" }.joinToString(",")
+        val weights = List(1024) { if (it == 0) "2.0" else "0.0" }.joinToString(",")
+        val scores = kotlin.io.path.createTempFile(suffix = ".json").toFile()
+        scores.writeText(
+            """{"labels": ["Speech", "Bell"], "scores": {"$key": [0.1, 0.7]}, "embeddings": {"$key": [$embedding]}}""",
+        )
+        val head = kotlin.io.path.createTempFile(suffix = ".json").toFile()
+        head.writeText(
+            """{"schemaVersion":1,"embeddingDim":1024,""" +
+                """"layers":[{"inputDim":1024,"outputDim":1,"activation":"sigmoid",""" +
+                """"weights":[$weights],"bias":[0.0]}],"operatingPoints":{"LOW":0.9,"MEDIUM":0.8,"HIGH":0.7}}""",
+        )
+        val stage1 = Stage1.Precomputed(scores, head)
+        val expected = (1.0 / (1.0 + Math.exp(-2.0))).toFloat()
+        assertEquals(expected, stage1.classifier().bellScore(w), 1e-6f)
+        val points = stage1.classifier().operatingPoints!!
+        assertEquals(0.8f, points.getValue(net.belllap.core.model.BellSensitivity.MEDIUM), 0f)
+        assertEquals(listOf("-yamnet", "-head"), stage1.passes().map { it.first })
+        assertEquals(0.7f, stage1.passes()[0].second.classifier().bellScore(w), 0f)
+        assertEquals(null, stage1.passes()[0].second.classifier().operatingPoints)
+        scores.delete()
+        head.delete()
+    }
+
+    @Test
+    fun precomputedWithAHeadNeedsEmbeddings() {
+        val scores = kotlin.io.path.createTempFile(suffix = ".json").toFile()
+        scores.writeText("""{"labels": ["Bell"], "scores": {}}""")
+        val head = kotlin.io.path.createTempFile(suffix = ".json").toFile()
+        head.writeText(
+            """{"schemaVersion":1,"embeddingDim":1024,""" +
+                """"layers":[{"inputDim":1024,"outputDim":1,"activation":"sigmoid",""" +
+                """"weights":[${List(1024) { "0.0" }.joinToString(",")}],"bias":[0.0]}],""" +
+                """"operatingPoints":{"LOW":0.9,"MEDIUM":0.8,"HIGH":0.7}}""",
+        )
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { Stage1.Precomputed(scores, head) }
+    }
+
+    @Test
     fun flagRunIgnoresTheStaticBannerAndSeesTheWavingFlag() {
         val frames = Fixtures.flag().frames!!
         assertTrue(FlagRun.over(frames.take(100)).intervals.isEmpty())

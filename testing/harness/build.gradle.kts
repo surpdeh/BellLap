@@ -30,13 +30,14 @@ tasks.register<JavaExec>("replay") {
     outputs.dir(reportsDir)
     args(reportsDir.get().asFile.absolutePath, thresholds.absolutePath)
     // Stage 1 for the bell cascade: off by default; see scripts/bell/replay-yamnet.sh for the YAMNet passes.
-    listOf("bell.dump", "bell.scores", "bell.ambienceHours").forEach { key ->
+    listOf("bell.dump", "bell.scores", "bell.head", "bell.ambienceHours").forEach { key ->
         providers.gradleProperty(key).orNull?.let {
             systemProperty("belllap.$key", it)
             inputs.property(key, it)
         }
     }
     providers.gradleProperty("bell.scores").orNull?.let { inputs.file(it) }
+    providers.gradleProperty("bell.head").orNull?.let { inputs.file(it) }
     // F35 model path from precomputed detections: -Pflag.ml=<dir of <fixture>.json dumps> (see FlagMl.kt).
     flagMlKeys.forEach { key ->
         providers.gradleProperty(key).orNull?.let {
@@ -56,7 +57,7 @@ tasks.register<JavaExec>("replayReal") {
     outputs.upToDateWhen { false } // fixtures live outside the build; always re-run
     outputs.dir(reportsDir)
     args(reportsDir.get().asFile.absolutePath, root.absolutePath)
-    (listOf("bell.dump", "bell.scores", "flag.analysisWidth", "flag.cornerContrast") + flagMlKeys).forEach { key ->
+    (listOf("bell.dump", "bell.scores", "bell.head", "flag.analysisWidth", "flag.cornerContrast") + flagMlKeys).forEach { key ->
         providers.gradleProperty(key).orNull?.let { systemProperty("belllap.$key", flagMlValue(key, it)) }
     }
 }

@@ -1,5 +1,7 @@
 package net.belllap.audio.bell
 
+import net.belllap.core.model.BellSensitivity
+
 /**
  * Stage 1: scores one window of 16 kHz mono audio (samples in [-1, 1]) for "this is a bell", 0..1.
  * The Android implementation runs YAMNet through LiteRT; JVM tests and the replay harness use fakes or
@@ -13,6 +15,12 @@ interface BellClassifier {
     val name: String
 
     fun bellScore(window: FloatArray): Float
+
+    /**
+     * Score thresholds this classifier was calibrated at, per sensitivity, or null when it has none (base YAMNet's
+     * bell-family score uses the fixed thresholds in [BellDetectorConfig]). One source of truth for each threshold.
+     */
+    val operatingPoints: Map<BellSensitivity, Float>? get() = null
 }
 
 /** Stage 1 switched off: every stage-0 candidate counts. Used when the model is missing and in stage-0 metrics. */

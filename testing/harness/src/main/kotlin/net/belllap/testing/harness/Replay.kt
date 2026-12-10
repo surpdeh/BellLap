@@ -48,32 +48,43 @@ fun replayRealMain(args: Array<String>) {
     val stage1 = Stage1.fromSystemProperties()
     val flagConfig = flagConfigFromSystemProperties()
     val flagMl = FlagMl.fromSystemProperties()
-    val metrics = ReplayRunner.run(root, names, stage1, flagConfig, flagMl)
-    println("bell stage 1: ${stage1.label}; flag config: $flagConfig")
-    if (stage1 is Stage1.Dump) return
-    File(outDir, "real-flag-trace.csv").writeText(
-        (listOf("fixture,frame,pts_ms,visible,box,texture_box") + ReplayRunner.flagTrace)
-            .joinToString("\n", postfix = "\n"),
-    )
-    writeFlagMl(outDir, "real-flag-ml-trace.csv", flagMl)
-    File(outDir, "real-bell-trace.csv").writeText(
-        (listOf("fixture,event,pts_ms,detail") + ReplayRunner.bellTrace).joinToString("\n", postfix = "\n"),
-    )
-    file.writeText(
-        PRETTY.encodeToString(
-            JsonObject.serializer(),
-            buildJsonObject {
-                put("schemaVersion", 1)
-                put("status", "ran")
-                put("bellStage1", stage1.label)
-                flagMl?.let { put("flagMl", it.label) }
-                put("fixtures", JsonArray(names.map(::JsonPrimitive)))
-                put("metrics", buildJsonObject { metrics.forEach { (k, v) -> put(k, v) } })
-            },
-        ) + "\n",
-    )
-    metrics.forEach { (k, v) -> println("%-48s %10.3f".format(k, v)) }
-    println("${names.size} real fixtures, ${metrics.size} metrics. Wrote ${file.path}")
+    // With -Pbell.head, the base YAMNet pass keeps the old file names and the head pass gets a -head suffix.
+    val passes = stage1.passes().mapIndexed { i, (_, pass) -> (if (i == 0) "" else "-head") to pass }
+    println("flag config: $flagConfig")
+    val all = passes.map { (suffix, pass) ->
+        val metrics = ReplayRunner.run(root, names, pass, flagConfig, flagMl)
+        println("bell stage 1: ${pass.label}")
+        if (pass is Stage1.Dump) return
+        if (suffix.isEmpty()) {
+            File(outDir, "real-flag-trace.csv").writeText(
+                (listOf("fixture,frame,pts_ms,visible,box,texture_box") + ReplayRunner.flagTrace)
+                    .joinToString("\n", postfix = "\n"),
+            )
+            writeFlagMl(outDir, "real-flag-ml-trace.csv", flagMl)
+        }
+        File(outDir, "real-bell-trace$suffix.csv").writeText(
+            (listOf("fixture,event,pts_ms,detail") + ReplayRunner.bellTrace).joinToString("\n", postfix = "\n"),
+        )
+        val out = File(outDir, "real-metrics$suffix.json")
+        out.writeText(
+            PRETTY.encodeToString(
+                JsonObject.serializer(),
+                buildJsonObject {
+                    put("schemaVersion", 1)
+                    put("status", "ran")
+                    put("bellStage1", pass.label)
+                    flagMl?.let { put("flagMl", it.label) }
+                    put("fixtures", JsonArray(names.map(::JsonPrimitive)))
+                    put("metrics", buildJsonObject { metrics.forEach { (k, v) -> put(k, v) } })
+                },
+            ) + "\n",
+        )
+        println("--- ${suffix.removePrefix("-").ifEmpty { "default" }} ---")
+        metrics.forEach { (k, v) -> println("%-48s %10.3f".format(k, v)) }
+        println("${names.size} real fixtures, ${metrics.size} metrics. Wrote ${out.path}")
+        metrics
+    }
+    if (all.size == 2) printBellComparison(all[0], all[1])
 }
 
 /**
@@ -92,37 +103,44 @@ fun main(args: Array<String>) {
     val stage1 = Stage1.fromSystemProperties()
     val flagMl = FlagMl.fromSystemProperties()
     val names = FixtureWriter.loadManifest(fixturesDir)
-    val metrics = ReplayRunner.run(fixturesDir, names, stage1, flagMl = flagMl).toSortedMap()
-    writeFlagMl(outDir, "flag-ml-trace.csv", flagMl)
-    metrics += ReplayRunner.bellTotals(metrics)
     val hours = System.getProperty("belllap.bell.ambienceHours")?.toIntOrNull() ?: DEFAULT_AMBIENCE_HOURS
-    val ambience = AmbienceReplay.run(hours, stage1, Fixtures.DEFAULT_SEED)
-    metrics["ambience.bell.hours"] = ambience.hours.toDouble()
-    metrics["ambience.bell.false_alarms_per_hour"] = ambience.falseAlarms.toDouble() / ambience.hours
-    metrics["ambience.bell.candidates_per_hour"] = ambience.candidates.toDouble() / ambience.hours
-    metrics["ambience.bell.distractors"] = ambience.distractors.values.sum().toDouble()
-    println("bell stage 1: ${stage1.label}; ambience distractors ${ambience.distractors}")
-    if (stage1 is Stage1.Dump) {
-        println("Dumped candidate windows to ${stage1.dir.path}. Metrics from a dump run are not meaningful.")
-        return
+    // With -Pbell.head the run reports the base YAMNet pass and the head pass; both must hold the thresholds.
+    val results = stage1.passes().map { (suffix, pass) ->
+        val metrics = ReplayRunner.run(fixturesDir, names, pass, flagMl = flagMl).toSortedMap()
+        metrics += ReplayRunner.bellTotals(metrics)
+        val ambience = AmbienceReplay.run(hours, pass, Fixtures.DEFAULT_SEED)
+        metrics["ambience.bell.hours"] = ambience.hours.toDouble()
+        metrics["ambience.bell.false_alarms_per_hour"] = ambience.falseAlarms.toDouble() / ambience.hours
+        metrics["ambience.bell.candidates_per_hour"] = ambience.candidates.toDouble() / ambience.hours
+        metrics["ambience.bell.distractors"] = ambience.distractors.values.sum().toDouble()
+        println("bell stage 1: ${pass.label}; ambience distractors ${ambience.distractors}")
+        if (pass is Stage1.Dump) {
+            println("Dumped candidate windows to ${pass.dir.path}. Metrics from a dump run are not meaningful.")
+            return
+        }
+        val violations = thresholds.violations(metrics)
+        val metricsFile = File(outDir, "metrics$suffix.json")
+        writeMetrics(metricsFile, metrics, violations, pass)
+        File(outDir, "bell-trace$suffix.csv").writeText(
+            (listOf("fixture,event,pts_ms,detail") + ReplayRunner.bellTrace).joinToString("\n", postfix = "\n"),
+        )
+        Triple(suffix, metrics, violations to metricsFile)
     }
-    val violations = thresholds.violations(metrics)
-    // The YAMNet run (scripts/bell/replay-yamnet.sh) reports beside the default run instead of replacing it.
-    val suffix = if (stage1 is Stage1.Precomputed) "-yamnet" else ""
-    val metricsFile = File(outDir, "metrics$suffix.json")
-    writeMetrics(metricsFile, metrics, violations, stage1)
+    writeFlagMl(outDir, "flag-ml-trace.csv", flagMl)
     writeEvidence(outDir, fixturesDir)
-    File(outDir, "bell-trace$suffix.csv").writeText(
-        (listOf("fixture,event,pts_ms,detail") + ReplayRunner.bellTrace).joinToString("\n", postfix = "\n"),
-    )
 
-    metrics.forEach { (k, v) -> println("%-48s %10.3f".format(k, v)) }
-    println(
-        "${metrics.size} metrics, ${thresholds.size} thresholds, ${violations.size} violations",
-    )
-    violations.forEach { println("THRESHOLD VIOLATION: $it") }
-    println("Wrote ${metricsFile.path}")
-    if (violations.isNotEmpty()) exitProcess(1)
+    var failed = false
+    for ((suffix, metrics, vf) in results) {
+        val (violations, metricsFile) = vf
+        println("--- ${suffix.removePrefix("-").ifEmpty { "default" }} ---")
+        metrics.forEach { (k, v) -> println("%-48s %10.3f".format(k, v)) }
+        println("${metrics.size} metrics, ${thresholds.size} thresholds, ${violations.size} violations")
+        violations.forEach { println("THRESHOLD VIOLATION: $it") }
+        println("Wrote ${metricsFile.path}")
+        failed = failed || violations.isNotEmpty()
+    }
+    if (results.size == 2) printBellComparison(results[0].second, results[1].second)
+    if (failed) exitProcess(1)
 }
 
 /** The F35 trace beside the F16 one, and which fixtures the model path scored. Without `-Pflag.ml`, no trace. */
