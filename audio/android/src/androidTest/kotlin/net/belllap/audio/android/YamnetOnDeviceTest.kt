@@ -104,30 +104,46 @@ class YamnetOnDeviceTest {
         }
     }
 
-    /** Mean invoke time per window, base YAMNet (trunk) first, then the two-output model with the head. */
+    /**
+     * Invoke time per window, base YAMNet (trunk) against the two-output model with the head. Both are loaded up front
+     * and timed window by window in alternation, base first each time, so emulator load and warm-up hit both alike.
+     */
     @Test
     fun headAddsAtMostTenPercentToInvokeTime() {
         val headJson = assumeHead()
         val audio = Fixtures.bell(10).audio!!
-        val windows = List(TIMED_WINDOWS + 1) {
-            val start = it * (audio.samples.size - YamnetClassMap.WINDOW_SAMPLES) / TIMED_WINDOWS
+        val windows = List(TIMED_WINDOWS) {
+            val start = it * (audio.samples.size - YamnetClassMap.WINDOW_SAMPLES) / (TIMED_WINDOWS - 1)
             FloatArray(YamnetClassMap.WINDOW_SAMPLES) { i -> audio.samples[start + i] / PCM_SCALE }
         }
-        val baseMs = YamnetBellClassifier.load(context, BASE_FOR_TEST).use { meanMs(it, windows) }
-        Log.i(TAG, "invoke base yamnet (trunk): %.2f ms/window over $TIMED_WINDOWS windows".format(baseMs))
-        val headMs = YamnetBellClassifier.load(context).use { meanMs(YamnetBellClassifier.stage1(it, headJson), windows) }
-        Log.i(TAG, "invoke yamnet_emb+head: %.2f ms/window over $TIMED_WINDOWS windows".format(headMs))
-        val ratio = headMs / baseMs
-        Log.i(TAG, "invoke ratio head/base: %.3f".format(ratio))
-        assertTrue("head invoke is ${"%.3f".format(ratio)}x base, limit $MAX_INVOKE_RATIO", ratio <= MAX_INVOKE_RATIO)
+        YamnetBellClassifier.load(context, BASE_FOR_TEST).use { base ->
+            YamnetBellClassifier.load(context).use { emb ->
+                val head = YamnetBellClassifier.stage1(emb, headJson)
+                repeat(WARM_UP) { base.bellScore(windows[it]); head.bellScore(windows[it]) }
+                var baseNs = 0L
+                var headNs = 0L
+                windows.forEach { w ->
+                    baseNs += timeNs { base.bellScore(w) }
+                    headNs += timeNs { head.bellScore(w) }
+                }
+                val baseMs = baseNs / 1e6 / windows.size
+                val headMs = headNs / 1e6 / windows.size
+                Log.i(TAG, "invoke base yamnet (trunk): %.2f ms/window over $TIMED_WINDOWS windows".format(baseMs))
+                Log.i(TAG, "invoke yamnet_emb+head: %.2f ms/window over $TIMED_WINDOWS windows".format(headMs))
+                val ratio = headMs / baseMs
+                Log.i(TAG, "invoke ratio head/base: %.3f".format(ratio))
+                assertTrue(
+                    "head invoke %.2f ms is %.3fx base %.2f ms, limit $MAX_INVOKE_RATIO".format(headMs, ratio, baseMs),
+                    ratio <= MAX_INVOKE_RATIO,
+                )
+            }
+        }
     }
 
-    /** One warm-up window, then the mean over the rest. */
-    private fun meanMs(c: BellClassifier, windows: List<FloatArray>): Double {
-        c.bellScore(windows.first())
+    private inline fun timeNs(block: () -> Unit): Long {
         val t0 = SystemClock.elapsedRealtimeNanos()
-        windows.drop(1).forEach { c.bellScore(it) }
-        return (SystemClock.elapsedRealtimeNanos() - t0) / 1e6 / (windows.size - 1)
+        block()
+        return SystemClock.elapsedRealtimeNanos() - t0
     }
 
     private fun cascade(stage1: BellClassifier, config: BellDetectorConfig): Pair<List<Long>, List<BellTrace>> {
@@ -164,6 +180,7 @@ class YamnetOnDeviceTest {
         const val PARITY = "head_parity"
         const val BASE_FOR_TEST = "yamnet_base.tflite"
         const val TIMED_WINDOWS = 50
+        const val WARM_UP = 3
         const val MAX_INVOKE_RATIO = 1.10
         const val PCM_SCALE = 32768f
     }
