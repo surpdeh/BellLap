@@ -167,6 +167,64 @@ class YamnetOnDeviceTest {
         }
     }
 
+    /**
+     * Diagnostic, no assertion: where the two-output model's extra time goes on the device. Raw interpreters, best of
+     * [ROUNDS], native inference time (LiteRT's own clock) beside the wall time of the Java call, for base YAMNet, the
+     * two-output model with only output 0 read, and the two-output model with both outputs read.
+     */
+    @Test
+    fun logWhereTheTwoOutputModelSpendsItsTime() {
+        assumeHead()
+        val audio = Fixtures.bell(10).audio!!
+        val windows = List(TIMED_WINDOWS) {
+            val start = it * (audio.samples.size - YamnetClassMap.WINDOW_SAMPLES) / (TIMED_WINDOWS - 1)
+            FloatArray(YamnetClassMap.WINDOW_SAMPLES) { i -> audio.samples[start + i] / PCM_SCALE }
+        }
+        val options = { org.tensorflow.lite.Interpreter.Options().setNumThreads(1) }
+        val base = org.tensorflow.lite.Interpreter(mapAsset(BASE_FOR_TEST), options())
+        val emb = org.tensorflow.lite.Interpreter(mapAsset(YamnetBellClassifier.EMB_MODEL_ASSET), options())
+        val scores = Array(1) { FloatArray(SCORE_CLASSES) }
+        val embedding = ByteBuffer.allocateDirect(BellHead.EMBEDDING_DIM).order(ByteOrder.nativeOrder())
+        val both = mapOf<Int, Any>(0 to scores, 1 to embedding)
+        val paths = listOf<Pair<String, (FloatArray) -> org.tensorflow.lite.Interpreter>>(
+            "base, output 0" to { w -> base.run(w, scores); base },
+            "two-output, output 0 only" to { w -> emb.run(w, scores); emb },
+            "two-output, both outputs" to { w ->
+                embedding.rewind()
+                emb.runForMultipleInputsOutputs(arrayOf(w), both)
+                emb
+            },
+        )
+        paths.forEach { (_, run) -> repeat(WARM_UP) { run(windows[it]) } }
+        val wall = paths.associate { it.first to Long.MAX_VALUE }.toMutableMap()
+        val native = paths.associate { it.first to Long.MAX_VALUE }.toMutableMap()
+        repeat(ROUNDS) { round ->
+            paths.indices.map { paths[(it + round) % paths.size] }.forEach { (name, run) ->
+                var nativeNs = 0L
+                val ns = timeNs { windows.forEach { nativeNs += run(it).lastNativeInferenceDurationNanoseconds!! } }
+                wall[name] = minOf(wall.getValue(name), ns)
+                native[name] = minOf(native.getValue(name), nativeNs)
+            }
+        }
+        paths.forEach { (name, _) ->
+            Log.i(
+                TAG,
+                "invoke diag $name: wall %.2f ms, native %.2f ms per window".format(
+                    wall.getValue(name) / 1e6 / windows.size,
+                    native.getValue(name) / 1e6 / windows.size,
+                ),
+            )
+        }
+        base.close()
+        emb.close()
+    }
+
+    private fun mapAsset(name: String): java.nio.MappedByteBuffer = context.assets.openFd(name).use { fd ->
+        java.io.FileInputStream(fd.fileDescriptor).channel.use {
+            it.map(java.nio.channels.FileChannel.MapMode.READ_ONLY, fd.startOffset, fd.declaredLength)
+        }
+    }
+
     private inline fun timeNs(block: () -> Unit): Long {
         val t0 = SystemClock.elapsedRealtimeNanos()
         block()
@@ -210,6 +268,7 @@ class YamnetOnDeviceTest {
         const val WARM_UP = 3
         const val HEAD_WARM_UP = 2_000
         const val ROUNDS = 5
+        const val SCORE_CLASSES = 521
         const val MAX_INVOKE_RATIO = 1.10
         const val PCM_SCALE = 32768f
     }
