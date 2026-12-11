@@ -1,4 +1,5 @@
 {
+ "day": "2026-12-09",
  "_source": "ECC A Grade Bell Lap 2026-12-09.mp4 (bucket: source/ECC A Grade Bell Lap 2026-12-09.mp4; issue #29; 848x478, ~29.8 fps VFR, 259 frames, 8.7 s)",
  "_recipe": "scripts/fixtures/clip-video.py 'ECC A Grade Bell Lap 2026-12-09.mp4' ecc_agrade_bell_noflag --spec testing/fixtures/real-specs/ecc_agrade_bell_noflag.json",
  "_notes": [

@@ -1,4 +1,5 @@
 {
+ "day": "2026-12-09",
  "_source": "ECC B Grade Finish 2026-12-09.mp4 (bucket: source/ECC B Grade Finish 2026-12-09.mp4; issue #29; 848x478, ~29.8 fps VFR, 139 frames, 4.7 s)",
  "_recipe": "scripts/fixtures/clip-video.py 'ECC B Grade Finish 2026-12-09.mp4' ecc_bgrade_finish_flag --spec testing/fixtures/real-specs/ecc_bgrade_finish_flag.json",
  "_notes": [

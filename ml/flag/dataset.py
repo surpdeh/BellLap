@@ -19,10 +19,10 @@ from xml.sax.saxutils import escape
 import cv2
 import numpy as np
 
+import clips
 import synth
 
-FLAG_CLIPS = ("staged_flag", "bgrade_side_flag", "agrade_side_flag", "nc_agrade_flag", "ecc_agrade_finish_flag",
-              "ecc_bgrade_finish_flag", "ecc_agrade_bell_noflag", "ecc_bgrade_bell_noflag")
+FLAG_CLIPS = clips.flag_clips()
 REAL_REPEATS = 4
 LABEL = "flag"
 

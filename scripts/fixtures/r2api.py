@@ -6,12 +6,16 @@ Usage: r2api.py sync PREFIX DEST     every object under PREFIX into DEST (the PR
                                      an object whose local file already has the same size is skipped
        r2api.py get KEY DEST         one object into the file DEST
        r2api.py put SRC KEY          one file up; refuses to overwrite an existing object
+       r2api.py push DIR PREFIX      every file under DIR up to PREFIX/<path>, 4 at a time (16 hits the API's 429
+                                     limit). Resumable: an object with the same size is skipped, one with another
+                                     size stops the run. Ends by checking names and sizes against the bucket.
 
 Env: FIXTURES_CF_ACCOUNT (account id), FIXTURES_S3_BUCKET (default belllap-fixtures), CLOUDFLARE_API_TOKEN (optional).
 """
 import concurrent.futures
 import json
 import os
+import pathlib
 import sys
 import time
 import urllib.error
@@ -88,9 +92,31 @@ def put(src, key):
         request(obj_url(key), data=f.read(), method="PUT").close()
 
 
+def push(src_dir, prefix):
+    prefix = prefix.rstrip("/") + "/"
+    local = {prefix + p.relative_to(src_dir).as_posix(): p for p in sorted(pathlib.Path(src_dir).rglob("*")) if p.is_file()}
+    remote = {o["key"]: o["size"] for o in listing(prefix)}
+    clash = [k for k, p in local.items() if k in remote and remote[k] != p.stat().st_size]
+    if clash:
+        raise SystemExit("refusing to overwrite %d object(s) of another size, e.g. %s" % (len(clash), clash[0]))
+    todo = [(p, k) for k, p in local.items() if k not in remote]
+
+    def up(t):
+        request(obj_url(t[1]), data=t[0].read_bytes(), method="PUT").close()
+
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        list(pool.map(up, todo))
+    remote = {o["key"]: o["size"] for o in listing(prefix)}
+    bad = [k for k, p in local.items() if remote.get(k) != p.stat().st_size]
+    if bad:
+        raise SystemExit("%d object(s) missing or of the wrong size after the push, e.g. %s" % (len(bad), bad[0]))
+    print("pushed %d, kept %d already there; %d files under %s match by name and size"
+          % (len(todo), len(local) - len(todo), len(local), prefix))
+
+
 def main():
     cmd, *args = sys.argv[1:] or ["-h"]
-    {"sync": sync, "get": get, "put": put}.get(cmd, lambda *_: sys.exit(__doc__))(*args)
+    {"sync": sync, "get": get, "put": put, "push": push}.get(cmd, lambda *_: sys.exit(__doc__))(*args)
 
 
 if __name__ == "__main__":
