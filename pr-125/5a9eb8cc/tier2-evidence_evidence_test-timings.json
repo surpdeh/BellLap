@@ -1,0 +1,183 @@
+{
+ "schema": 1,
+ "context": {
+  "run_id": "48715923812",
+  "run_attempt": "1",
+  "sha": "58d04bb45b2508e3263009c2132b7cc4dec49c38",
+  "ref": "refs/pull/125/merge",
+  "event": "pull_request",
+  "runner_os": "ubuntu26",
+  "runner_image_version": "20261129.15.1",
+  "avd_cache_hit": "true",
+  "boot": "snapshot",
+  "cpus": 4
+ },
+ "phases_at_s": {
+  "emulator_ready": 0.0,
+  "apks_ready": 26.1,
+  "tests_start": 26.6,
+  "tests_end": 343.2,
+  "evidence_collected": 347.3
+ },
+ "phase_spans_s": {
+  "emulator_ready->apks_ready": 26.1,
+  "apks_ready->tests_start": 0.5,
+  "tests_start->tests_end": 316.6,
+  "tests_end->evidence_collected": 4.1
+ },
+ "tests_total_s": 274.2,
+ "tests": [
+  {
+   "module": "app",
+   "class": "net.belllap.ReplayRaceSynthTest",
+   "name": "journeyAtRealTimeShowsEveryMode",
+   "seconds": 126.969,
+   "outcome": "passed"
+  },
+  {
+   "module": "app",
+   "class": "net.belllap.AcquisitionRecordingTest",
+   "name": "recordNowWritesAnMp4AndAValidSidecar",
+   "seconds": 33.578,
+   "outcome": "passed"
+  },
+  {
+   "module": "app",
+   "class": "net.belllap.BugReportFlowTest",
+   "name": "describeConsentSendFilesTheIssue",
+   "seconds": 25.074,
+   "outcome": "passed"
+  },
+  {
+   "module": "app",
+   "class": "net.belllap.BugReportFlowTest",
+   "name": "backFromConsentSendsNothing",
+   "seconds": 21.808,
+   "outcome": "passed"
+  },
+  {
+   "module": "app",
+   "class": "net.belllap.ReviewPlayerTest",
+   "name": "opensTheFixtureNudgesZoomsAndEditsMarks",
+   "seconds": 18.295,
+   "outcome": "passed"
+  },
+  {
+   "module": "app",
+   "class": "net.belllap.StandbyBellNowTest",
+   "name": "bellNowArmsFromStandby",
+   "seconds": 14.161,
+   "outcome": "passed"
+  },
+  {
+   "module": "app",
+   "class": "net.belllap.ReviewPlayerTest",
+   "name": "sharesTheFrameFullAndZoomed",
+   "seconds": 12.642,
+   "outcome": "passed"
+  },
+  {
+   "module": "app",
+   "class": "net.belllap.LaunchTest",
+   "name": "launchesToSetupScreen",
+   "seconds": 12.525,
+   "outcome": "passed"
+  },
+  {
+   "module": "capture",
+   "class": "net.belllap.capture.PreRollEncoderTest",
+   "name": "preRollAndLiveVideoSpliceWithContinuousPts",
+   "seconds": 7.214,
+   "outcome": "passed"
+  },
+  {
+   "module": "audio:android",
+   "class": "net.belllap.audio.android.YamnetOnDeviceTest",
+   "name": "fullCascadeWithYamnetFindsBothBellLapsInTheFixture",
+   "seconds": 0.801,
+   "outcome": "passed"
+  },
+  {
+   "module": "app",
+   "class": "net.belllap.DeviceProbeTest",
+   "name": "probesTheDeviceAndSavesJson",
+   "seconds": 0.424,
+   "outcome": "passed"
+  },
+  {
+   "module": "vision:android",
+   "class": "net.belllap.vision.android.LiteRtFlagModelOnDeviceTest",
+   "name": "theSyntheticFlagIsFoundWhereAndAsSurelyAsOnTheHost",
+   "seconds": 0.349,
+   "outcome": "passed"
+  },
+  {
+   "module": "vision:android",
+   "class": "net.belllap.vision.android.LiteRtFlagModelOnDeviceTest",
+   "name": "theHighFrequencyPatternHasNoFlag",
+   "seconds": 0.204,
+   "outcome": "passed"
+  },
+  {
+   "module": "vision:android",
+   "class": "net.belllap.vision.android.LiteRtFlagModelOnDeviceTest",
+   "name": "theInputIsPreparedOnArtAsDetectPyPreparesIt",
+   "seconds": 0.088,
+   "outcome": "passed"
+  },
+  {
+   "module": "vision:android",
+   "class": "net.belllap.vision.android.LiteRtFlagModelOnDeviceTest",
+   "name": "theModelTakesTheInputItWasTrainedOn",
+   "seconds": 0.058,
+   "outcome": "passed"
+  },
+  {
+   "module": "audio:android",
+   "class": "net.belllap.audio.android.YamnetOnDeviceTest",
+   "name": "modelLoadsAndScoresSilenceLowAndAllClassesAsProbabilities",
+   "seconds": 0.027,
+   "outcome": "passed"
+  }
+ ],
+ "in_test_phases_s": {
+  "acquisition": {
+   "seed": 1.046,
+   "standby_click": 1.106,
+   "arming": 1.352,
+   "warmup": 1.535,
+   "acquisition_start": 2.154,
+   "recording": 2.0,
+   "stop": 1.861,
+   "finalize": 0.024
+  },
+  "journey": {
+   "setup_preview": 5.227,
+   "prepare": 12.461,
+   "wait_standby": 8.427,
+   "idle_standby": 0.048,
+   "shot_standby": 0.933,
+   "wait_arming": 34.933,
+   "idle_arming": 0.088,
+   "shot_arming": 0.569,
+   "wait_armed": 6.472,
+   "idle_armed": 0.059,
+   "shot_armed": 0.583,
+   "wait_acquisition": 13.572,
+   "idle_acquisition": 0.07,
+   "shot_acquisition": 0.618,
+   "prepare_wait": 0.033,
+   "replay": 26.01,
+   "total": 105.102,
+   "stage_bell": 3.154,
+   "stage_flag": 64.129,
+   "stage_crossing": 2.26,
+   "stage_decode": 50.459,
+   "stage_sleep": 0.0,
+   "stage_wait_audio": 4.763,
+   "stage_wait_video": 8.4,
+   "stage_listener": 0.169,
+   "test_total": 120.853
+  }
+ }
+}
