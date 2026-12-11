@@ -31,7 +31,7 @@ class AndroidTraceBundlerTest {
 
         assertEquals(listOf(AttachmentKind.TRACE, AttachmentKind.CAPABILITIES), attachments.map { it.kind })
         assertEquals("capabilities.json", attachments[1].name)
-        assertTrue(attachments[0].name.matches(Regex("trace-\\d{8}-\\d{6}\\.zip")))
+        assertTrue(attachments[0].name.matches(Regex("""trace-\d{8}-\d{6}\.zip""")))
         val names = ZipFile(attachments[0].file).use { z -> z.entries().asSequence().map { it.name }.toSet() }
         assertEquals(setOf("events.jsonl", "events.1.jsonl", "belllap.log", "acq_a.json", "logcat.txt"), names)
         assertTrue(ReportDraft("d", attachments).validate().isEmpty())

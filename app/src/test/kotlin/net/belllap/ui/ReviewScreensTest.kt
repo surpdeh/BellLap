@@ -233,7 +233,15 @@ class ReviewScreensTest {
             ReviewTags.FINISH_LIST,
         ).captureRoboImage("src/test/screenshots/review_finish_list.png")
         composeRule.onNodeWithTag(ReviewTags.FINISH_LIST_SHARE).performClick()
-        assertEquals("A grade\n1. Red 12 (1.000 s)\n2. Unknown (3.000 s)\n3. Blue 3 (5.000 s)", shared)
+        assertEquals(
+            """
+            A grade
+            1. Red 12 (1.000 s)
+            2. Unknown (3.000 s)
+            3. Blue 3 (5.000 s)
+            """.trimIndent(),
+            shared,
+        )
         composeRule.onNodeWithTag(ReviewTags.PLACING_PREFIX + 2).performClick()
         assertEquals(150, state.frameIndex)
         assertEquals(2, state.selected)
