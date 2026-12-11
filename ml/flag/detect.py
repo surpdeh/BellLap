@@ -25,7 +25,7 @@ import numpy as np
 from ai_edge_litert.interpreter import Interpreter
 from PIL import Image
 
-MEAN, STD = 127.0, 128.0
+MEAN, STD = (float(x) for x in os.environ.get("FLAG_NORM", "127,128").split(","))  # FLAG_NORM=127.5,127.5: experiment only
 FLAG_CLASS = 0
 
 
