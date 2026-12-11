@@ -195,13 +195,26 @@ class BellDetectorTest {
 
     @Test
     fun classMapReadsBothFormatsAndScoresTheBellFamily() {
-        val csv = "index,mid,display_name\n0,/m/09x0r,Speech\n1,/m/0395lw,Bell\n2,/m/0f8s22,Chime\n" +
-            "3,/m/x,\"Dog, bark\"\n"
+        val csv = """
+            index,mid,display_name
+            0,/m/09x0r,Speech
+            1,/m/0395lw,Bell
+            2,/m/0f8s22,Chime
+            3,/m/x,"Dog, bark"
+
+        """.trimIndent()
         val fromCsv = YamnetClassMap.parse(csv)
         assertEquals(listOf("Speech", "Bell", "Chime", "Dog, bark"), fromCsv.names)
         assertEquals(listOf(1, 2), fromCsv.bellFamily.toList())
         assertEquals(0.6f, fromCsv.bellScore(floatArrayOf(0.9f, 0.6f, 0.2f, 0.95f)), 0f)
-        assertEquals(fromCsv.names, YamnetClassMap.parse("Speech\nBell\nChime\nDog, bark\n").names)
+        val plain = """
+            Speech
+            Bell
+            Chime
+            Dog, bark
+
+        """.trimIndent()
+        assertEquals(fromCsv.names, YamnetClassMap.parse(plain).names)
         assertThrows(IllegalArgumentException::class.java) { fromCsv.bellScore(FloatArray(3)) }
         assertThrows(IllegalArgumentException::class.java) { YamnetClassMap(listOf("Speech", "Music")) }
     }

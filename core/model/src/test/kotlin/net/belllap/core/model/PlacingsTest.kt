@@ -52,7 +52,15 @@ class PlacingsTest {
     @Test
     fun textListsEachFinisherAndNamesTheUnnoted() {
         val text = sidecar.withCrossingNote(0, "Blue 3").placingsText()
-        assertEquals("A grade\n1. Blue 3 (1.000 s)\n2. Unknown (3.000 s)\n3. Unknown (5.000 s)", text)
+        assertEquals(
+            """
+            A grade
+            1. Blue 3 (1.000 s)
+            2. Unknown (3.000 s)
+            3. Unknown (5.000 s)
+            """.trimIndent(),
+            text,
+        )
     }
 
     @Test
@@ -62,7 +70,7 @@ class PlacingsTest {
 
     @Test
     fun sidecarWithoutNotesStillDecodes() {
-        val json = sidecar.encode().replace(Regex(",\\s*\"note\"\\s*:\\s*\"[^\"]*\""), "")
+        val json = sidecar.encode().replace(Regex(""",\s*"note"\s*:\s*"[^"]*""""), "")
         assertEquals(sidecar.crossings.map { it.copy(note = "") }, Sidecar.decode(json).crossings)
     }
 

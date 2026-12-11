@@ -58,9 +58,9 @@ class FlagMlTest {
             dump("[${box.replace("0.8", "null")}]"),
             dump("[${box.replace("0.8", "NaN")}]"),
             dump("[${box.replace("0.8", "1.5")}]"),
-            dump("[${box.replace("\"x\": 0.1", "\"x\": -0.1")}]"),
-            dump("[${box.replace("\"width\": 0.3", "\"width\": 0.95")}]"),
-            dump("[${box.replace("\"height\": 0.4", "\"height\": 0")}]"),
+            dump("[${box.replace(""""x": 0.1""", """"x": -0.1""")}]"),
+            dump("[${box.replace(""""width": 0.3""", """"width": 0.95""")}]"),
+            dump("[${box.replace(""""height": 0.4""", """"height": 0""")}]"),
         )
         bad.forEach { text ->
             assertThrows(text, IllegalArgumentException::class.java) { FlagDump.parse(text) }

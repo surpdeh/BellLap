@@ -128,8 +128,14 @@ class FakeBackend(private val nowMs: () -> Long = System::currentTimeMillis) : C
         if (!online) return
         val response = runCatching { route(request) }.getOrNull() ?: return
         val body = response.second.toByteArray()
-        val head = "HTTP/1.1 ${response.first} ${reason(response.first)}\r\nContent-Type: application/json\r\n" +
-            "Content-Length: ${body.size}\r\nConnection: close\r\n\r\n"
+        val head = listOf(
+            "HTTP/1.1 ${response.first} ${reason(response.first)}",
+            "Content-Type: application/json",
+            "Content-Length: ${body.size}",
+            "Connection: close",
+            "",
+            "",
+        ).joinToString(CRLF)
         socket.getOutputStream().apply {
             write(head.toByteArray())
             write(body)
@@ -306,6 +312,7 @@ class FakeBackend(private val nowMs: () -> Long = System::currentTimeMillis) : C
         private const val SOCKET_TIMEOUT_MS = 30_000
         private const val DEFAULT_TTL_MS = 15 * 60 * 1000L
         private const val BUFFER = 64 * 1024
+        private const val CRLF = "\r\n"
         private const val HTTP_OK = 200
         private const val HTTP_CREATED = 201
         private const val BAD_REQUEST = 400
