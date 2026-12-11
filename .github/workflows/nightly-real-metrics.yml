@@ -18,7 +18,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@v6
       - name: Fetch real fixtures (skips if the variables or secrets are absent)
         env:
           FIXTURES_S3_BUCKET: ${{ vars.FIXTURES_S3_BUCKET }}
