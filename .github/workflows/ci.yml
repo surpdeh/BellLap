@@ -69,7 +69,7 @@ jobs:
           tasks=$(gradle_tasks replay)
           ./gradlew $tasks
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         if: hashFiles('scripts/bell/replay-yamnet.sh') != ''
         with:
           python-version: '3.12'

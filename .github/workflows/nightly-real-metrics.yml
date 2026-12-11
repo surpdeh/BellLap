@@ -35,7 +35,7 @@ jobs:
         run: scripts/bell/fetch-model.sh
       - name: Replay real fixtures
         run: ./gradlew :testing:harness:replayReal | tee real-metrics.txt
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       # F50e: the bell cascade on the real fixtures with real YAMNet scores, base and (when fetched) the bell head side
