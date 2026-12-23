@@ -34,8 +34,9 @@ data class StreakConfig(
  * On the slit-scan image a rider is one connected streak: a column a few frames wide seen side-on, a diagonal band
  * seen head-on. Within a single frame the same rider is often several separate runs (tyre, legs, shadow), which join
  * up a frame or two later. So a run continues the streak it touches in the previous frame, and two streaks that meet
- * become one if either is younger than [StreakConfig.joinMs]. Two older streaks that meet are two riders side by
- * side: they stay apart, and a run that covers both feeds both. Whether a streak is a rider is decided once it has ended, on all of its evidence.
+ * become one if the later one is younger than [StreakConfig.joinMs]. Two older streaks that meet are two riders side
+ * by side: they stay apart, and a run that covers both feeds both. Whether a streak is a rider is decided once it has
+ * ended, on all of its evidence.
  *
  * Riders who reach the line within [StreakConfig.joinMs] of each other and overlap in the image count as one.
  */
