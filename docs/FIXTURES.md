@@ -123,6 +123,25 @@ Findings on first replay (report only, not gating). None of these clips were in 
 - F16 reports a flag on both bell laps, which in ARMED would start the finish acquisition a lap early. Its boxes on the finishes are mostly on something else.
 - The model fires on both finishes within its 0.5 s onset and stays silent on both bell laps. The hanging B-grade flag is found on half its keyframes, and the sighting drops out between them, so `iou` is low.
 
+### `fr135_side_cross`: side-on finish from field report #135
+
+The clip of field report `f728df5b` (issue #135), a Samsung SM-S908E on app 0.2.0-rc1: 1280x720, 314 frames, 11.4 s. The phone is still on the near kerb and looks straight across the road, so nothing is stabilised. Seven riders cross the painted double line, each in 4 to 7 frames. **It is not in the fixture bucket**, because the reporter's consent is not recorded. Spec: `testing/fixtures/real-specs/fr135_side_cross.json`; rebuild the fixture from the report's `clip-1.mp4` with the command in `_recipe`.
+
+The line is the one the app had stored that day. It starts in the bush behind the seated official, so 37% of the strip is not road and flickers with leaves and with the official moving.
+
+Refined pass before and after `StreakTracker` (issue #135), matched within 2 frames:
+
+| Fixture | Labelled | Before: detections, recall, precision | After: detections, recall, precision |
+|---|---|---|---|
+| `fr135_side_cross` | 7 | 24, 1.0, 0.29 | 7, 0.86, 0.86 |
+| `agrade_side_cross` | 4 | 28, 1.0, 0.14 | 5, 0.75, 0.60 |
+| `nc_agrade_cross1` | 8 | 23, 0.88, 0.30 | 7, 0.75, 0.86 |
+
+- **Cause of the over-count:** a rider's tyre, legs, shadow and rear wheel reach the strip as separate runs, and the old tracker reported every run that did not overlap one from the last 80 ms. The refined pass now follows each rider as one streak over the whole recording.
+- **What recall lost:** 18 of 19 riders before, 15 after. Three of the four misses ride behind another rider at the line (`fr135` 301, `agrade_side_cross` 80, `nc_agrade_cross1` 32); the old pass reported something at those frames, but among so many surplus detections that a match does not show it saw the hidden rider. The fourth (`nc_agrade_cross1` 69) reaches the line two frames before its clip ends. Splitting overlapping riders needs rider detection (F36).
+- **These clips were used to design the tracker,** so the numbers are not held out. In a prototype of the same rules, moving the line by 3 or 6 px either way gave 15 of 19 every time, with 16 to 19 detections.
+- **The live pass is unchanged** and still over-counts (`fr135` precision 0.26), so the phone beeps more than once per rider.
+
 ### `youtube_bell`: hand bell, 5.0 s, one episode at 0.4 s
 
 A 5.0 s clip of 16 kHz mono with one bell episode that starts at 0.4 s (`bellOnsetsNs` is `[400000000]`). It lives in the private bucket under `golden/youtube_bell/`, as the name says from a video.
