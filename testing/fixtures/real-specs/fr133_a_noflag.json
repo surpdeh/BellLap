@@ -1,0 +1,17 @@
+{
+ "day": "2026-12-19",
+ "_source": "clip-1.mp4 (bucket belllap-reports: reports/92ecbcdc-ffb8-4f22-a945-a790a59274a1/clip-1.mp4; issue #133; 1280x720, 30 fps, 151 frames, 5.0 s)",
+ "_recipe": "scripts/fixtures/clip-video.py clip-1.mp4 fr133_a_noflag --spec testing/fixtures/real-specs/fr133_a_noflag.json",
+ "_notes": [
+  "Field report 'false detection of finish flag', app 0.2.0-rc1: a grass circuit seen from across the road, officials by a cone and a yellow line.",
+  "No flag is raised or shown in any sampled frame. The furled_flag distractor is the marker for a must-not-fire clip; it does not mean a furled flag was seen.",
+  "The shipped model (d7da8d2b) boxes the lone tree on the left skyline (about x 25, y 235, 108x60) at 0.3 to 0.57 and the texture test confirms it.",
+  "The day is inferred: the report's log has a FlagSeen on 2026-12-19 whose box overlaps this tree. fr133_b_noflag is the same scene, so both must share a fold."
+ ],
+ "distractors": [
+  [
+   "furled_flag",
+   0
+  ]
+ ]
+}

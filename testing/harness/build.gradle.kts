@@ -13,7 +13,14 @@ dependencies {
 }
 
 val reportsDir = layout.buildDirectory.dir("reports")
-val flagMlKeys = listOf("flag.ml", "flag.ml.confirm", "flag.ml.minScore", "flag.ml.acceptScore", "flag.ml.intervalMs")
+val flagMlKeys = listOf(
+    "flag.ml",
+    "flag.ml.confirm",
+    "flag.ml.minScore",
+    "flag.ml.acceptScore",
+    "flag.ml.confirmMinShare",
+    "flag.ml.intervalMs",
+)
 
 /** A relative `-Pflag.ml` dir is taken from the repo root, not from this module (the JavaExec working dir). */
 fun flagMlValue(key: String, value: String): String =

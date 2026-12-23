@@ -123,6 +123,20 @@ Findings on first replay (report only, not gating). None of these clips were in 
 - F16 reports a flag on both bell laps, which in ARMED would start the finish acquisition a lap early. Its boxes on the finishes are mostly on something else.
 - The model fires on both finishes within its 0.5 s onset and stays silent on both bell laps. The hanging B-grade flag is found on half its keyframes, and the sighting drops out between them, so `iou` is low.
 
+### `fr133_*`, `fr134_noflag`: false flag triggers from field reports (issues #133, #134)
+
+Three 1280x720, 30 fps clips from bug reports on app 0.2.0-rc1 (Samsung SM-S908E), sent and cleared for the private bucket by the operator. No flag is raised or shown in any sampled frame, so nothing may fire. They carry the `furled_flag` distractor because that is the marker for a flag-negative clip, not because a furled flag was seen. Specs: `testing/fixtures/real-specs/fr13*.json`.
+
+| Fixture | Frames | What is in view | Shipped model `d7da8d2b`, `false_visible_ms` |
+|---|---|---|---|
+| `fr133_a_noflag` | 151 | Grass circuit, two officials by a cone, a lone tree on the left skyline | **3600** of 5033 |
+| `fr133_b_noflag` | 111 | The same scene; a rider leaves on the right, the camera tilts | 0 |
+| `fr134_noflag` | 151 | Bush road; a person in printed kit walks past close to the camera. A black and white cloth lies in the gutter, perhaps the flag, put down | 0 |
+
+- **#133 is the tree.** Its crown against the sky scores 0.3 to 0.57. That is under `acceptScore`, so it needs the texture test, and 2 to 9 of its roughly 100 to 145 tiles pass as chequered.
+- **#134 does not reproduce** from the clip: the shipped model has brief candidates (a white bike against a dark tree, a jersey) but none lasts the 0.5 s onset. Which recording the clip was cut from is not established.
+- Both `fr133` clips share a `day`, so they are one held-out fold. The date is inferred from the report's log.
+
 ### `youtube_bell`: hand bell, 5.0 s, one episode at 0.4 s
 
 A 5.0 s clip of 16 kHz mono with one bell episode that starts at 0.4 s (`bellOnsetsNs` is `[400000000]`). It lives in the private bucket under `golden/youtube_bell/`, as the name says from a video.

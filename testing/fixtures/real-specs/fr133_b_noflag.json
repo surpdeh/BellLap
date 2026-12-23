@@ -1,0 +1,16 @@
+{
+ "day": "2026-12-19",
+ "_source": "clip-2.mp4 (bucket belllap-reports: reports/92ecbcdc-ffb8-4f22-a945-a790a59274a1/clip-2.mp4; issue #133; 1280x720, 30 fps, 111 frames, 3.7 s)",
+ "_recipe": "scripts/fixtures/clip-video.py clip-2.mp4 fr133_b_noflag --spec testing/fixtures/real-specs/fr133_b_noflag.json",
+ "_notes": [
+  "Second clip of the report, same scene as fr133_a_noflag. A rider leaves on the right at frame 0; the camera tilts between about 20 and 45.",
+  "No flag is raised or shown in any sampled frame. The furled_flag distractor is the marker for a must-not-fire clip; it does not mean a furled flag was seen.",
+  "The day is inferred, see fr133_a_noflag."
+ ],
+ "distractors": [
+  [
+   "furled_flag",
+   0
+  ]
+ ]
+}
