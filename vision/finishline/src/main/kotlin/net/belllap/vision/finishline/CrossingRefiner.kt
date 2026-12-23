@@ -6,15 +6,16 @@ import net.belllap.core.model.SidecarCrossing
 import net.belllap.vision.core.Frame
 
 /**
- * The post-process pass over a saved recording (F18). It keeps every strip, then runs the same [OnsetTracker] with a
- * centred median background, so it has no warm-up and no ghost after a rider leaves. Use it after the acquisition
- * ends; the live pass stays the source of the beep.
+ * The post-process pass over a saved recording (F18). It keeps every strip, compares each with a centred median
+ * background, so it has no warm-up and no ghost after a rider leaves, and groups the foreground into one streak per
+ * rider with [StreakTracker]. It needs the whole recording: use it after the acquisition ends. The live pass
+ * ([SlitScanCrossingDetector]) stays the source of the beep.
  */
 object CrossingRefiner {
     fun refine(
         frames: Iterable<Frame>,
         line: FinishLine,
-        config: CrossingConfig = CrossingConfig.REFINE,
+        config: StreakConfig = StreakConfig(),
     ): List<DetectedCrossing> {
         var sampler: StripSampler? = null
         val strips = ArrayList<IntArray>()
@@ -31,10 +32,12 @@ object CrossingRefiner {
         }
         val samples = sampler?.samples ?: return emptyList()
         val background = CenteredMedianBackground(strips, config.medianWindow / 2)
-        val tracker = OnsetTracker(config, samples)
-        return strips.indices.flatMap {
-            tracker.process(it, pts[it], strips[it], background.backgroundFor(it, strips[it]))
+        val tracker = StreakTracker(config, samples)
+        for (i in strips.indices) {
+            val road = background.backgroundFor(i, strips[i])
+            tracker.process(i, pts[i], strips[i], road, background.spreadFor(i, road))
         }
+        return tracker.finish()
     }
 }
 

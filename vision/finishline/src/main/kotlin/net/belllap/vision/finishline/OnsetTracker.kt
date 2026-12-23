@@ -36,15 +36,11 @@ data class CrossingConfig(
         const val DEFAULT_DILATE = 2
         const val DEFAULT_INTER_ONSET_MS = 80L
         const val DEFAULT_WARMUP = 16
-        const val REFINE_THRESHOLD = 24
-
-        /** The refinement pass: a little more sensitive, and no warm-up because the background is centred. */
-        val REFINE = CrossingConfig(threshold = REFINE_THRESHOLD, warmupFrames = 0)
     }
 }
 
 /**
- * The domain state machine behind both passes. Per frame it marks the strip samples that differ from the background
+ * The domain state machine behind the live pass. Per frame it marks the strip samples that differ from the background
  * inside the wheel-height band, bridges small gaps and extracts runs. A run is a new rider when it does not overlap
  * a run seen in the previous frame, nor one seen within the minimum inter-onset gap.
  */
