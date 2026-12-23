@@ -1,5 +1,5 @@
 {
- "_source": "clip-1.mp4 of field report f728df5b (issue #135; bucket belllap-reports, key reports/f728df5b-6d64-4a52-8214-2bd3b811c18f/clip-1.mp4; 1280x720, 30 fps with dropped frames, 314 frames, 11.4 s). Not in the fixture bucket: the reporter's consent is not recorded.",
+ "_source": "clip-1.mp4 of field report f728df5b (issue #135; bucket belllap-reports, key reports/f728df5b-6d64-4a52-8214-2bd3b811c18f/clip-1.mp4; 1280x720, 30 fps with dropped frames, 314 frames, 11.4 s). The reporter consented to its use as a fixture on 2026-12-23.",
  "_recipe": "scripts/fixtures/clip-video.py clip-1.mp4 fr135_side_cross --spec testing/fixtures/real-specs/fr135_side_cross.json",
  "_notes": [
   "Phone still on the near kerb, looking straight across the road at the painted double line; riders cross it left to right, 4-7 frames each. No stabilisation needed.",

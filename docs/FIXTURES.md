@@ -125,7 +125,7 @@ Findings on first replay (report only, not gating). None of these clips were in 
 
 ### `fr135_side_cross`: side-on finish from field report #135
 
-The clip of field report `f728df5b` (issue #135), a Samsung SM-S908E on app 0.2.0-rc1: 1280x720, 314 frames, 11.4 s. The phone is still on the near kerb and looks straight across the road, so nothing is stabilised. Seven riders cross the painted double line, each in 4 to 7 frames. **It is not in the fixture bucket**, because the reporter's consent is not recorded. Spec: `testing/fixtures/real-specs/fr135_side_cross.json`; rebuild the fixture from the report's `clip-1.mp4` with the command in `_recipe`.
+The clip of field report `f728df5b` (issue #135), a Samsung SM-S908E on app 0.2.0-rc1: 1280x720, 314 frames, 11.4 s. The phone is still on the near kerb and looks straight across the road, so nothing is stabilised. Seven riders cross the painted double line, each in 4 to 7 frames. It is in the private bucket under `golden/fr135_side_cross/` (uploaded 2026-12-23, names and sizes verified). The reporter filmed it and consented to its use as a fixture on 2026-12-23. Spec: `testing/fixtures/real-specs/fr135_side_cross.json`; rebuild the fixture from the report's `clip-1.mp4` with the command in `_recipe`.
 
 The line is the one the app had stored that day. It starts in the bush behind the seated official, so 37% of the strip is not road and flickers with leaves and with the official moving.
 
