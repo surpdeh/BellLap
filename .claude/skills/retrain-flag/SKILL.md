@@ -74,11 +74,14 @@ FLAG_TAG=s37 FLAG_SEED=37 scripts/flag/train-and-eval.sh
 
 Run long jobs in the background and wait on the output file or process with Monitor or one `until` loop; do not stack wait loops (the earlier session left five behind and reported a finished job as running). Say what is running and when it is expected to finish.
 
+On an AVX512 CPU, `TF_ENABLE_ONEDNN_OPTS=1` cut a step from about 1.7 s to 1.0 s, and two trainers side by side gave about 1.5 times the throughput. Use the same setting for every run you compare.
+
 **Seeds are mandatory.** Seed-to-seed spread on a new-day fold is large (B-grade finish recall 0.15 to 0.69 on ECC), CPU and GPU give different models for the same seed (up to 0.23 recall), so compare settings only over at least 3 seeds and name the device. A one-seed difference is not evidence.
 
 Settings already tried (ECC fold, GPU, 3 epochs unless stated; do not repeat without a reason):
 - 10 epochs: best recall on most folds (A-grade finish 0.95 against a 3-seed mean 0.68) for about 9 times the training time; B-grade finish and bell-lap false rates no better. Single seed, so unconfirmed.
 - Unfrozen backbone (`FLAG_FREEZE=`): collapsed (recall 0, B bell lap fires on 93% of frames). One setting tried.
+- Texture test needing a share of chequered tiles (`-Pflag.ml.confirmMinShare=0.06`, 3 seeds, CPU): silences the tree of issue #133 on the shipped model, but held-out recall on the small backlit `nc_agrade_flag` fell on every seed (mean 0.42 to 0.14). Off by default.
 - Input normalisation 127.5/127.5: within seed noise, and would need a matching on-device `FlagModelTensors` change. Not adopted.
 
 ## 5. Compare and report
