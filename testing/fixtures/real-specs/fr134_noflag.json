@@ -1,0 +1,16 @@
+{
+ "_source": "clip-1.mp4 (bucket belllap-reports: reports/78d4d822-93b7-42d1-8e92-16bb662e42c3/clip-1.mp4; issue #134; 1280x720, 30 fps, 151 frames, 5.0 s)",
+ "_recipe": "scripts/fixtures/clip-video.py clip-1.mp4 fr134_noflag --spec testing/fixtures/real-specs/fr134_noflag.json",
+ "_notes": [
+  "Field report 'no flag was shown but recording triggered', app 0.2.0-rc1: a bush road with a painted double line. A person in printed kit walks past close to the camera from about 60 to 120.",
+  "No flag is raised or shown in any sampled frame. The furled_flag distractor is the marker for a must-not-fire clip; it does not mean a furled flag was seen.",
+  "A crumpled black and white cloth lies in the gutter right of the line (about x 550 to 690, y 395); it may be the flag, put down. It is not on show, so it must not fire.",
+  "No day: which recording the clip was cut from is not established. It is a different venue from fr133_*, so it is its own fold."
+ ],
+ "distractors": [
+  [
+   "furled_flag",
+   0
+  ]
+ ]
+}
