@@ -12,6 +12,7 @@ Bucket layout:
 golden/<fixture_name>/labels.json
 golden/<fixture_name>/<fixture_name>.wav        # optional, if the clip has audio
 golden/<fixture_name>/<fixture_name>_frames/frame_00000.png ...
+review/<case>/<label hash>.png                  # labelled examples for PR review, see "Examples on pull requests"
 ```
 
 ## Fetching
@@ -55,6 +56,19 @@ Steps:
    - The harness writes `real-flag-trace.csv` (per frame: visible, box, texture box) beside `real-metrics.json`. Flag tunables can be swept without code changes: `./gradlew :testing:harness:replayReal -Pflag.analysisWidth=640 -Pflag.cornerContrast=40`.
 3. Validate: `Labels.parse` rejects unsorted or overlapping labels, and `replayReal` fails fast on a malformed file.
 4. Upload the directory to `golden/` (golden set, under about 2 GB) or another prefix for the larger set.
+
+## Examples on pull requests
+
+Every pull request that adds or relabels a training case shows examples of it, as links into the private bucket. A case is a spec in `testing/fixtures/real-specs/` or a bell in `ml/bell/dataset.json`.
+
+```bash
+python3 scripts/fixtures/training_examples.py publish   # after the clip is in golden/, before the push
+```
+
+- `publish` compares the labels with `origin/main` and uploads one sheet per new or changed case to `review/<case>/<label hash>.png`: up to 6 frames with the flag box or finish line drawn on (plus frames without the flag, when the clip has some), or the spectrogram of a bell clip with its strikes marked. Changed labels get a new sheet; edits to `_notes` do not.
+- The CI job `training-examples` posts one PR comment that lists each case as positive or negative, with its links. It fails when a sheet is missing. `scripts/precheck.sh` makes the same check before a push.
+- The links open the Cloudflare dashboard and need a sign-in to the bucket's account. The repo is public, so never use presigned URLs, an `r2.dev` address or attached media instead.
+- Synthetic examples and the FSD50K clips are not listed: neither is in the bucket.
 
 ## Consent rules
 

@@ -18,5 +18,8 @@ Closes #
 ### Screenshots / recording
 <!-- Changed screens (Roborazzi or emulator). Changed flows need a screen recording: the CI evidence comment adds one automatically. -->
 
+### Training examples
+<!-- Adds or relabels training cases? Run `python3 scripts/fixtures/training_examples.py publish`; the training-examples job comments the links. Never paste media or presigned URLs. Otherwise n/a. -->
+
 ### Still needs a physical device (tier 3)
 - [ ] n/a
