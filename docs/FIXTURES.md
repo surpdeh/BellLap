@@ -66,7 +66,7 @@ python3 scripts/fixtures/training_examples.py publish   # after the clip is in g
 ```
 
 - `publish` compares the labels with `origin/main` and uploads one sheet per new or changed case to `review/<case>/<label hash>.png`: up to 6 frames with the flag box or finish line drawn on (plus frames without the flag, when the clip has some), or the spectrogram of a bell clip with its strikes marked. Changed labels get a new sheet; edits to `_notes` do not.
-- The CI job `training-examples` posts one PR comment that lists each case as positive or negative, with its links. It fails when a sheet is missing. `scripts/precheck.sh` makes the same check before a push.
+- The CI job `training-examples` posts one PR comment that lists each case as positive or negative, with its links. It fails when a sheet is missing. `scripts/precheck.sh` makes the same check before a push. In the cloud container, run it yourself with `FIXTURES_CF_ACCOUNT` exported (the push hook does not see your shell's variables, and accepts a pass recorded for the same commit).
 - The links open the Cloudflare dashboard and need a sign-in to the bucket's account. The repo is public, so never use presigned URLs, an `r2.dev` address or attached media instead.
 - Synthetic examples and the FSD50K clips are not listed: neither is in the bucket.
 
