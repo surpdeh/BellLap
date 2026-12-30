@@ -295,6 +295,8 @@ fun SettingsOverlay(
                     onChange(settings.copy(flagAutomation = it))
                 }
                 Label("Flag timeout: ${settings.flagTimeoutSeconds} s")
+                // material3 1.5 deprecates this Slider overload; moving to SliderState is its own UI change.
+                @Suppress("DEPRECATION")
                 Slider(
                     value = settings.flagTimeoutSeconds.toFloat(),
                     onValueChange = { onChange(settings.copy(flagTimeoutSeconds = it.toInt())) },
@@ -318,6 +320,8 @@ fun SettingsOverlay(
                 }
                 if (volume != null) {
                     Label("Alert volume: $volume%")
+                    // material3 1.5 deprecates this Slider overload; moving to SliderState is its own UI change.
+                    @Suppress("DEPRECATION")
                     Slider(
                         value = volume.toFloat(),
                         onValueChange = { onChange(settings.copy(alertVolumePercent = it.toInt())) },

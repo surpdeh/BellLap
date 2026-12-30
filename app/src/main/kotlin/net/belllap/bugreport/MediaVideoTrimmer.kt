@@ -47,7 +47,7 @@ class MediaVideoTrimmer : VideoTrimmer {
             muxer.start()
             copySamples(extractor, muxer, outTrack, window)
         } finally {
-            runCatching { muxer?.stop() }
+            val _ = runCatching { muxer?.stop() }
             muxer?.release()
             extractor.release()
         }

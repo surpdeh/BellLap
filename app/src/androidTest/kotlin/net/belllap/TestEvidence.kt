@@ -49,7 +49,7 @@ object TestEvidence {
             waitUntil(timeoutMs) { uiAutomation.takeScreenshot()?.middleBandHasContent() == true }
         } catch (e: Throwable) {
             // Keep what the screen showed, so the evidence explains the failure.
-            runCatching { screenshot("preview-timeout") }
+            val _ = runCatching { screenshot("preview-timeout") }
             logBlockedThreads()
             throw IllegalStateException("Camera preview never rendered within ${timeoutMs}ms", e)
         }

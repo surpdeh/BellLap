@@ -60,7 +60,7 @@ class AudioRecordPcmRecorder(private val source: Int) : PcmRecorder {
 
     override fun stop() {
         record?.run {
-            runCatching { stop() }
+            val _ = runCatching { stop() }
             release()
         }
         record = null

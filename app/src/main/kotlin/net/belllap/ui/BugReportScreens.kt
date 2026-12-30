@@ -150,6 +150,8 @@ private fun VideoSection(ui: BugReportFormUi, onToggle: (String) -> Unit, onCent
                         label = { Text("${c.label} ${clock(c.centerUs)}") },
                     )
                 }
+                // material3 1.5 deprecates this Slider overload; moving to SliderState is its own UI change.
+                @Suppress("DEPRECATION")
                 Slider(
                     value = v.centerUs / US_PER_SECOND,
                     onValueChange = { onCenter(v.name, (it * US_PER_SECOND).toLong()) },
