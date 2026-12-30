@@ -32,7 +32,7 @@ If the SDK is missing, the belllap environment setup script should have installe
 Read-only. Run it first, and again whenever anything looks off.
 
 ```bash
-ls "$ANDROID_HOME/platforms" | grep android-36 && ./gradlew help -q >/dev/null && echo DOCTOR_OK
+ls "$ANDROID_HOME/platforms" | grep android-37.2 && ./gradlew help -q >/dev/null && echo DOCTOR_OK
 ```
 
 ## Drive

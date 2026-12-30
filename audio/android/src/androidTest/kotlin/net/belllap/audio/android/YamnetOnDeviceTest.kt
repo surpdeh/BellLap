@@ -195,7 +195,7 @@ class YamnetOnDeviceTest {
                 emb
             },
         )
-        paths.forEach { (_, run) -> repeat(WARM_UP) { run(windows[it]) } }
+        paths.forEach { (_, run) -> repeat(WARM_UP) { val _ = run(windows[it]) } }
         val wall = paths.associate { it.first to Long.MAX_VALUE }.toMutableMap()
         val native = paths.associate { it.first to Long.MAX_VALUE }.toMutableMap()
         repeat(ROUNDS) { round ->

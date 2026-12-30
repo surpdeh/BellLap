@@ -3,6 +3,7 @@ package net.belllap
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.ComposeTestRule
@@ -51,7 +52,7 @@ class ReviewPlayerTest {
     @get:Rule(order = 1)
     // Unconfined, so a Media3 player callback on the main thread resumes its Compose effect there. The default
     // StandardTestDispatcher resumes it on the test thread whenever the test pumps the clock, and ExoPlayer rejects that.
-    val composeRule = createAndroidComposeRule<MainActivity>(effectContext = UnconfinedTestDispatcher())
+    val composeRule = createAndroidComposeRule<MainActivity>(ComposeUiTestConfig(effectContext = UnconfinedTestDispatcher()))
 
     private val dir get() = File(composeRule.activity.filesDir, "acquisitions")
     private val labels = Fixtures.race(withFrames = false).labels

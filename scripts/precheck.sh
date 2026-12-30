@@ -22,7 +22,7 @@ if ci_parity; then parity=PASS; else parity=FAIL; fi
 if doctor; then
   gradle=$(gradle_step "$DIR/gradle.log" "${TASKS[@]}")
 else
-  echo "precheck: android-36 platform or Gradle missing, so the Gradle checks could not run" >&2
+  echo "precheck: android-37.2 platform or Gradle missing, so the Gradle checks could not run" >&2
   gradle=INCONCLUSIVE
 fi
 

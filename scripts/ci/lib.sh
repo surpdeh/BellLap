@@ -24,7 +24,7 @@ gradle_tasks() {
 # doctor: succeed when the Android SDK platform and Gradle are usable.
 doctor() {
   : "${ANDROID_HOME:=/opt/android-sdk}"; export ANDROID_HOME
-  [ -d "$ANDROID_HOME/platforms/android-36" ] && ./gradlew help -q >/dev/null 2>&1
+  [ -d "$ANDROID_HOME/platforms/android-37.2" ] && ./gradlew help -q >/dev/null 2>&1
 }
 
 # gradle_step <log> <gradle args...>: run one Gradle call with --continue, writing its output to <log>.

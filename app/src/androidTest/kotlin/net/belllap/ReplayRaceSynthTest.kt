@@ -150,7 +150,7 @@ class ReplayRaceSynthTest {
             composeRule.waitUntil(TIMEOUT_MS) { statusText().let { it.startsWith("Done") || it.startsWith("Failed") } }
             logTiming(name, "replay", prepared)
         } catch (e: androidx.compose.ui.test.ComposeTimeoutException) {
-            runCatching { TestEvidence.screenshot("replay-timeout") }
+            val _ = runCatching { TestEvidence.screenshot("replay-timeout") }
             throw AssertionError("Replay timed out. Status='${statusText()}' state='${textOf(ReplayTags.STATE)}'", e)
         }
         assertTrue("Replay did not complete: ${statusText()}", statusText().startsWith("Done"))

@@ -46,7 +46,7 @@ class AlarmBeepPlayer(
         } catch (e: SecurityException) {
             // Do Not Disturb (notification policy) can refuse a volume change; play at the current level instead.
             Log.w(TAG, "Alarm volume change refused for $cue", e)
-            runCatching { playPcm(ToneSynth.render(cue)) }
+            val _ = runCatching { playPcm(ToneSynth.render(cue)) }
         } catch (e: Exception) {
             Log.w(TAG, "Could not play $cue", e)
         }
