@@ -55,7 +55,7 @@ data class FinishLine(val start: NormPoint, val end: NormPoint) {
 @Suppress("MagicNumber")
 data class PreviewMapping(val rotationDegrees: Int = 0, val mirrored: Boolean = false) {
     init {
-        require(rotationDegrees in setOf(0, 90, 180, 270)) { "rotation must be 0/90/180/270" }
+        require(rotationDegrees in ROTATIONS) { "rotation must be 0/90/180/270" }
     }
 
     fun sensorToDisplay(p: NormPoint): NormPoint {
@@ -83,4 +83,9 @@ data class PreviewMapping(val rotationDegrees: Int = 0, val mirrored: Boolean = 
     fun sensorToDisplay(line: FinishLine) = FinishLine(sensorToDisplay(line.start), sensorToDisplay(line.end))
 
     fun displayToSensor(line: FinishLine) = FinishLine(displayToSensor(line.start), displayToSensor(line.end))
+
+    companion object {
+        /** The rotations a sensor image can need for display. */
+        val ROTATIONS = setOf(0, 90, 180, 270)
+    }
 }

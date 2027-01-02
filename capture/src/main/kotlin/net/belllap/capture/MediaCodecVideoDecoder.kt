@@ -9,6 +9,19 @@ import java.io.File
 
 /** Decodes the first video track with MediaCodec into 8-bit luma [Frame]s, keeping the container PTS. */
 class MediaCodecVideoDecoder : VideoDecoder {
+    override fun rotationDegrees(file: File): Int {
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(file.absolutePath)
+            val format = (0 until extractor.trackCount).map(extractor::getTrackFormat).first {
+                it.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true
+            }
+            return if (format.containsKey(MediaFormat.KEY_ROTATION)) format.getInteger(MediaFormat.KEY_ROTATION) else 0
+        } finally {
+            extractor.release()
+        }
+    }
+
     override fun decode(file: File): Sequence<Frame> = sequence {
         val extractor = MediaExtractor()
         extractor.setDataSource(file.absolutePath)

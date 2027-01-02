@@ -75,6 +75,17 @@ class SidecarTest {
     }
 
     @Test
+    fun aSidecarWithoutARotationKeepsItsLineInTheVideoFrame() {
+        val old = JsonObject(Json.parseToJsonElement(sample.encode()).jsonObject - "sensorRotationDegrees").toString()
+        assertEquals(sample.line, Sidecar.decode(old).lineInVideo(90))
+        val turned = sample.copy(sensorRotationDegrees = 90)
+        assertEquals(PreviewMapping(90).sensorToDisplay(sample.line!!), turned.lineInVideo(0))
+        assertEquals(sample.line, turned.lineInVideo(90))
+        assertEquals(1, sample.copy(sensorRotationDegrees = 45).validate().size)
+        assertEquals(emptyList<String>(), check(schema, Json.parseToJsonElement(turned.encode()), "$"))
+    }
+
+    @Test
     fun validateFlagsBackwardsFlagIntervals() {
         assertEquals(emptyList<String>(), sample.validate())
         assertEquals(1, sample.copy(flagIntervals = listOf(FlagInterval(5, 1))).validate().size)

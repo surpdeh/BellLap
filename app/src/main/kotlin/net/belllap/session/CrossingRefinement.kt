@@ -20,7 +20,8 @@ class CrossingRefinement(private val decoder: VideoDecoder) {
      */
     fun refine(saved: SavedAcquisition): Sidecar? {
         val sidecar = Sidecar.decode(saved.sidecar.readText())
-        val line = sidecar.line ?: return null
+        if (sidecar.line == null) return null
+        val line = checkNotNull(sidecar.lineInVideo(decoder.rotationDegrees(saved.video)))
         var firstPtsNs: Long? = null
         val frames = decoder.decode(saved.video).onEach { if (firstPtsNs == null) firstPtsNs = it.ptsNs }
         val found = CrossingRefiner.refine(frames.asIterable(), line)
