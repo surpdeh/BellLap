@@ -4,7 +4,7 @@ Three kinds of sample, each tagged with the clip it came from so a fold can leav
   real   the labelled keyframes of each flag clip, one box each (written REAL_REPEATS times to weight them up);
   neg    frames outside every flagIntervals span (no flag in view, or furled: the whole of a *_noflag clip), no boxes;
   synth  synthetic flags and distractors (synth.py) on a background from one clip: a keyframe with its real flag
-         painted out, or a negative frame.
+         painted out, or a negative frame. Off by default: real footage alone did better on most clips.
 
 Usage: dataset.py FIXTURES_DIR OUT_DIR [--synth N] [--seed S]
 Writes OUT_DIR/images/**.jpg, OUT_DIR/Annotations/*.xml and OUT_DIR/manifest.json.
@@ -161,7 +161,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("fixtures")
     ap.add_argument("out")
-    ap.add_argument("--synth", type=int, default=3000)
+    ap.add_argument("--synth", type=int, default=0)
     ap.add_argument("--seed", type=int, default=35)
     a = ap.parse_args()
     m = build(a.fixtures, a.out, a.synth, a.seed)

@@ -10,6 +10,8 @@
 #        (train.py default 35), FLAG_FREEZE (train.py --freeze regex), FLAG_TAG (outputs go to ml/flag/build/<tag>/
 #        instead of ml/flag/build/, sharing the dataset; use it for every experiment run). The clips and folds come from
 #        the specs (ml/flag/clips.py). On an NVIDIA GPU, run ". scripts/flag/gpu-env.sh" first.
+# Trains on real footage only. The recipe up to model d7da8d2b added generated flags: FLAG_SYNTH=3200 FLAG_EPOCHS=3,
+# about the same number of steps. Run it with --fresh, because the dataset is shared; see the retrain-flag skill.
 # Needs the real fixtures in testing/fixtures/real (scripts/fixtures/fetch.sh). About 2.5 h on 4 CPUs.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -30,7 +32,7 @@ LITERT_PY=$B/venv-litert/bin/python
 MODEL=flag_lite0_int8.tflite
 
 if [ ! -f "$B/data/manifest.json" ]; then
-  "$TRAIN_PY" ml/flag/dataset.py "$FIX" "$B/data" --synth "${FLAG_SYNTH:-3200}"
+  "$TRAIN_PY" ml/flag/dataset.py "$FIX" "$B/data" --synth "${FLAG_SYNTH:-0}"
 fi
 
 train() {  # train RUN_NAME [--holdout CLIP]
@@ -38,7 +40,7 @@ train() {  # train RUN_NAME [--holdout CLIP]
   shift
   if [ ! -f "$run/$MODEL" ]; then
     mkdir -p "$run"
-    "$TRAIN_PY" ml/flag/train.py "$B/data" "$CKPT" "$run" --epochs "${FLAG_EPOCHS:-3}" ${FLAG_SEED:+--seed "$FLAG_SEED"} ${FLAG_FREEZE+--freeze "$FLAG_FREEZE"} "$@" > "$run/train.log" 2>&1 \
+    "$TRAIN_PY" ml/flag/train.py "$B/data" "$CKPT" "$run" --epochs "${FLAG_EPOCHS:-9}" ${FLAG_SEED:+--seed "$FLAG_SEED"} ${FLAG_FREEZE+--freeze "$FLAG_FREEZE"} "$@" > "$run/train.log" 2>&1 \
       || { tail -30 "$run/train.log"; exit 1; }
   fi
   grep -h '^train:' "$run/train.log" || true
