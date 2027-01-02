@@ -123,6 +123,22 @@ Findings on first replay (report only, not gating). None of these clips were in 
 - F16 reports a flag on both bell laps, which in ARMED would start the finish acquisition a lap early. Its boxes on the finishes are mostly on something else.
 - The model fires on both finishes within its 0.5 s onset and stays silent on both bell laps. The hanging B-grade flag is found on half its keyframes, and the sighting drops out between them, so `iou` is low.
 
+### `fr146_noflag`, `fr147_*_flag`: finishes with and without the flag from field reports (issues #146, #147)
+
+Three 30 fps clips from bug reports on app 0.2.0-rc1 (Samsung SM-S908E), sent by the operator for flag training. One bush road with a painted double line, one day. Specs: `testing/fixtures/real-specs/fr14*.json`.
+
+| Fixture | Frames | What is in view | Shipped `d7da8d2b` | Candidate `226b0cee` |
+|---|---|---|---|---|
+| `fr146_noflag` | 119 | Riders cross in the first 1.5 s; one person holds a hand bell, a cloth lies on the verge | `false_visible_ms` 0 | 0 |
+| `fr147_a_flag` | 151 | Flag hanging beside an official, 17 to 46 px wide; a rider hides it around frame 30 | box recall 0.64, `iou` 0.23, start error 1700 ms | 0.64, 0.36, 500 ms |
+| `fr147_b_flag` | 151 | Flag held open and low in front of the legs, no riders | box recall 1.00, `iou` 0.89, start error 500 ms | 1.00, 0.89, 500 ms |
+
+Measured with `replayReal` before any training on these clips, so both columns are held out. The candidate's fixtures did include `fr134_noflag`, which is the same road.
+
+- **The weak case is the narrow hanging flag.** On `fr147_a_flag` the scores stay at 0.3 to 0.43 for most of the first 2.5 s and mostly fall below 0.3 once the flag narrows to about 20 px. The shipped model reports the flag for 1.2 s of 5.0 s.
+- **The saved video is on its side.** With the app's screen in portrait and the phone held sideways the MP4 is 720x1280, while the detectors see the 1280x720 sensor frame. `clip-video.py --rotate 270` turns it back; scoring the clip as saved would measure the wrong picture.
+- **Same road as `fr134_noflag`**, on another day. Hold them out together.
+
 ### `youtube_bell`: not used for training
 
 A 5.0 s hand bell clip from a video, with no recorded source, licence or consent. The operator dropped it on 2027-01-02: it is not in `bells` in `ml/bell/dataset.json`, and the pinned bell head is trained without it. Do not add it back.
