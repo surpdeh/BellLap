@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the bell training set: YAMNet embeddings of bell and not-bell windows (F50b).
 
-Positives are strike-aligned windows of the real bells (golden/youtube_bell, golden/bell_close_fr107, plus any
+Positives are strike-aligned windows of the real bells (golden/<name>/ for each name under "bells", plus any
 clip listed under "extra" in the config) mixed over background sound at 20, 10, 5, 0 and -5 dB SNR, with gain,
 a time shift inside the window, clipping and a synthetic room reverb. Negatives are FSD50K clips (fsd50k.py),
 `:testing:fixtures:bellBackgrounds` ambience and distractors (whistle, claps, horn) and the speech before the bell
