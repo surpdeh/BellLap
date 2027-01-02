@@ -38,7 +38,7 @@ scripts/fixtures/fetch.sh            # into testing/fixtures/real/ (gitignored)
 | Field | Meaning |
 |---|---|
 | `bellOnsetsNs` | Sorted start of each bell strike sequence, on the audio time base |
-| `flagIntervals` | `[startNs, endNs)` while the chequered flag is visibly waving; sorted, non-overlapping |
+| `flagIntervals` | `[startNs, endNs)` while the chequered flag is shown, waved or hanging; sorted, non-overlapping. Frames outside every interval train the flag model as "no flag", so leave none where the flag is only hidden or edge-on. A flag that is rolled up, or lying on the ground or in the gutter by the line and small in the frame, counts as furled: not active, must not fire |
 | `crossings` | One entry per rider's **front wheel reaching the finish line**: `frame`, `ptsNs`, and `group` (riders in a bunch share a number) |
 | `distractors` | Sounds that must not trigger the bell (clapping, voice, freewheel) |
 | `flagBoxes` | Optional. Flag position on keyframes: `frame`, `x`, `y`, `width`, `height` as fractions of the frame. With them the harness scores whether the detector is *on the flag* (`flag.box_recall`, `flag.box_precision`, `flag.texture_recall`), not just whether it fired at the right time |
@@ -71,7 +71,7 @@ One 9.45 s clip (1280x720, 29.989 fps, 281 frames) of a club A-grade finish. The
 
 | Fixture | Frames | Labels | Use |
 |---|---|---|---|
-| `nc_agrade_flag` | all 281 | `flagIntervals` [0, 216) and [244, 252); 27 `flagBoxes` keyframes | Flag robustness: small (about 80x70 px), backlit, low-contrast flag; handheld pan; building windows and kit in view |
+| `nc_agrade_flag` | all 281 | `flagIntervals` [0, 281); 27 `flagBoxes` keyframes | Flag robustness: small (about 80x70 px), backlit, low-contrast flag; handheld pan; building windows and kit in view |
 | `nc_agrade_cross1` | source 180-250 (2.4 s), line-stabilised | `finishLine` (painted span), 8 `crossings` | Head-on crossings at an oblique angle |
 
 Findings on first replay (report only, not gating):
@@ -142,17 +142,9 @@ Refined pass before and after `StreakTracker` (issue #135), matched within 2 fra
 - **These clips were used to design the tracker,** so the numbers are not held out. In a prototype of the same rules, moving the line by 3 or 6 px either way gave 15 of 19 every time, with 16 to 19 detections.
 - **The live pass is unchanged** and still over-counts (`fr135` precision 0.26), so the phone beeps more than once per rider.
 
-### `youtube_bell`: hand bell, 5.0 s, one episode at 0.4 s
+### `youtube_bell`: not used for training
 
-A 5.0 s clip of 16 kHz mono with one bell episode that starts at 0.4 s (`bellOnsetsNs` is `[400000000]`). It lives in the private bucket under `golden/youtube_bell/`, as the name says from a video.
-
-**Open, the operator must fill these in before the clip trains a shipped model (F50b, issue #112):**
-
-- **Source URL:** not recorded in the repository.
-- **Licence and consent:** not recorded. If the licence does not allow training, drop `youtube_bell` from `bells` in `ml/bell/dataset.json`. The set then trains on `bell_close_fr107` plus synthetic bells, as the F50 plan says.
-- **How it was cut:** the clip is rebuilt with `scripts/fixtures/clip-bell.sh INPUT START_S 5.0 youtube_bell 0.4`. `START_S` is not recorded either.
-
-The trained head is stored in the private bucket like F35's model, never in the repo.
+A 5.0 s hand bell clip from a video, with no recorded source, licence or consent. The operator dropped it on 2027-01-02: it is not in `bells` in `ml/bell/dataset.json`, and the pinned bell head is trained without it. Do not add it back.
 
 ### `ecc_a_bell_lap` and `ecc_b_bell_lap`: the bell as the Android device records it
 

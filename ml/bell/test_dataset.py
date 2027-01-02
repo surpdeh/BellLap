@@ -44,7 +44,7 @@ def write(path, x):
 def world(root):
     rng = np.random.default_rng(1)
     real, bgs, fsd = root / "real", root / "bg", root / "fsd"
-    for name, onsets in (("youtube_bell", [0.4]), ("ecc_a_bell_lap", [1.0, 1.3]), ("ecc_b_bell_lap", [3.0, 3.3]),
+    for name, onsets in (("ecc_a_bell_lap", [1.0, 1.3]), ("ecc_b_bell_lap", [3.0, 3.3]),
                          ("bell_close_fr107", [3.35, 3.5, 3.7])):
         write(real / name / f"{name}.wav", bell(5, onsets, rng))
         (real / name / "labels.json").write_text(json.dumps({"bellOnsetsNs": [int(o * 1e9) for o in onsets]}))

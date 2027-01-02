@@ -3,17 +3,13 @@
  "_recipe": "scripts/fixtures/clip-video.py nc_agrade_finish.mp4 nc_agrade_flag --fps 29.989 --spec testing/fixtures/real-specs/nc_agrade_flag.json",
  "_notes": [
   "Handheld phone panning across the line; the flag is held by an official on the far side, ~80x70 px, low contrast (backlit, light squares mid-grey).",
-  "Flag up from frame 0; rider occludes it at 198-201 (inside the 0.5 s hysteresis). Furled or hidden 216-243; back in view at the left edge 244-251, then panned out of frame.",
+  "The operator rules that the flag is up throughout (2027-01-02), so flagFrames covers the whole clip and no frame is a no-flag example. Riders hide it at times (198-201, 218, 222), it is seen edge-on at 223-233, and the camera pans off it from about 252.",
   "flagBoxes are hand keyframes (source pixels), checked by overlay."
  ],
  "flagFrames": [
   [
    0,
-   216
-  ],
-  [
-   244,
-   252
+   281
   ]
  ],
  "flagBoxes": [
