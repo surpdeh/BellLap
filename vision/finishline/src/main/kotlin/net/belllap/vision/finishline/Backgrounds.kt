@@ -1,5 +1,7 @@
 package net.belllap.vision.finishline
 
+import kotlin.math.abs
+
 /** Supplies the empty-road strip to compare each frame against. Called once per frame, in frame order. */
 interface BackgroundModel {
     /** The background for frame [index], whose strip is [strip]. */
@@ -45,10 +47,18 @@ class RunningMedianBackground(private val window: Int = DEFAULT_WINDOW) : Backgr
  */
 class CenteredMedianBackground(private val strips: List<IntArray>, private val halfWindow: Int = DEFAULT_HALF) :
     BackgroundModel {
-    override fun backgroundFor(index: Int, strip: IntArray): IntArray {
+    override fun backgroundFor(index: Int, strip: IntArray): IntArray = medianOf(windowAt(index), strip.size)
+
+    /** How much the road flickers: the median absolute deviation of the same strips from [background]. */
+    fun spreadFor(index: Int, background: IntArray): IntArray {
+        val deviations = windowAt(index).map { s -> IntArray(background.size) { abs(s[it] - background[it]) } }
+        return medianOf(deviations, background.size)
+    }
+
+    private fun windowAt(index: Int): List<IntArray> {
         val from = (index - halfWindow).coerceAtLeast(0)
         val to = (index + halfWindow).coerceAtMost(strips.lastIndex)
-        return medianOf(strips.subList(from, to + 1), strip.size)
+        return strips.subList(from, to + 1)
     }
 
     companion object {
