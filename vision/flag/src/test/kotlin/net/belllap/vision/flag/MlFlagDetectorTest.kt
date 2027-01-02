@@ -112,6 +112,20 @@ class MlFlagDetectorTest {
     }
 
     @Test
+    fun aFewChequeredTilesInALargeBoxAreNotEnoughWithAMinimumShare() {
+        // Like a tree crown against the sky: a big box where only one corner looks chequered.
+        val box = FlagBox(100, 100, 120, 80)
+        val patch = FlagBox(100, 100, 16, 16)
+        val sparse = List(30) { frame(it, 1280, 720, patch to chequer(4)) }
+        val full = List(30) { frame(it, 1280, 720, box to chequer(6)) }
+        val unsure = always(ScoredBox(box, 0.4f))
+        val strict = MlFlagConfig(confirmMinShare = 0.1)
+        assertTrue("the tile count alone confirms it", run(unsure, sparse).last().second.visible)
+        assertTrue(run(unsure, sparse, strict).none { it.second.visible || it.second.textureBox != null })
+        assertTrue("a flag fills its box", run(unsure, full, strict).last().second.visible)
+    }
+
+    @Test
     fun aConfirmedBoxBeatsAHigherScoredPlainOne() {
         val flag = FlagBox(900, 200, 48, 36)
         val plain = FlagBox(100, 100, 48, 36)

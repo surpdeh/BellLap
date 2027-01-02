@@ -1,6 +1,7 @@
 package net.belllap.vision.flag
 
 import net.belllap.vision.core.Frame
+import kotlin.math.ceil
 
 /**
  * Tunables of [MlFlagDetector]. Times are PTS durations, never wall-clock. Texture and hysteresis defaults follow
@@ -29,6 +30,11 @@ data class MlFlagConfig(
     val confirmMaxSide: Int = 160,
     /** Chequered tiles needed in the crop for the texture to confirm the box. */
     val confirmMinTiles: Int = 2,
+    /**
+     * Also needed: this share of the crop's tiles must be chequered. A tree crown against the sky fills a large box
+     * but has only a few chequered tiles; a flag has them throughout. 0 leaves it to [confirmMinTiles].
+     */
+    val confirmMinShare: Double = 0.0,
     val tile: Int = F16.tile,
     val cornerRadii: List<Int> = F16.cornerRadii,
     val cornerContrast: Int = F16.cornerContrast,
@@ -43,6 +49,7 @@ data class MlFlagConfig(
         require(minScore <= acceptScore) { "minScore must not exceed acceptScore" }
         require(maxCandidates >= 1 && confirmMinTiles >= 1 && confirmMaxSide >= tile && tile >= 1)
         require(confirmPad >= 0.0)
+        require(confirmMinShare in 0.0..1.0) { "confirmMinShare must be within 0..1" }
     }
 
     private companion object {
@@ -93,15 +100,20 @@ class MlFlagDetector(private val model: FlagBoxModel, private val config: MlFlag
         return Verdict(box, texture, detections.maxOfOrNull { it.score })
     }
 
-    /** The F16 tile test on the padded crop of [box]: at least [MlFlagConfig.confirmMinTiles] chequered tiles. */
+    /**
+     * The F16 tile test on the padded crop of [box]: at least [MlFlagConfig.confirmMinTiles] chequered tiles, and at
+     * least [MlFlagConfig.confirmMinShare] of all its tiles.
+     */
     private fun isChequered(frame: Frame, box: FlagBox): Boolean {
         val img = crop(frame, box) ?: return false
         val t = config.tile
+        val tiles = (img.w / t) * (img.h / t)
+        val needed = maxOf(config.confirmMinTiles, ceil(config.confirmMinShare * tiles).toInt())
         return (0..img.h - t step t).asSequence()
             .flatMap { y -> (0..img.w - t step t).asSequence().map { x -> x to y } }
             .filter { (x, y) -> img.chequeredAt(x, y) }
-            .take(config.confirmMinTiles)
-            .count() >= config.confirmMinTiles
+            .take(needed)
+            .count() >= needed
     }
 
     private fun Img.chequeredAt(x: Int, y: Int) =

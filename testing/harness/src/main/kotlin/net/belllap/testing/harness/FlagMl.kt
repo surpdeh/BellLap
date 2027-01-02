@@ -110,7 +110,7 @@ class PrecomputedFlagBoxModel(dump: FlagDump, frames: List<Frame>) : FlagBoxMode
 /**
  * `-Pflag.ml=<dir>`: also run [net.belllap.vision.flag.MlFlagDetector] on every flag fixture that has a dump in
  * [dir], beside F16. Overrides: `-Pflag.ml.confirm=false`, `-Pflag.ml.minScore=`, `-Pflag.ml.acceptScore=`,
- * `-Pflag.ml.intervalMs=`. Report only: the shipped defaults stay in [MlFlagConfig].
+ * `-Pflag.ml.confirmMinShare=`, `-Pflag.ml.intervalMs=`. Report only: the shipped defaults stay in [MlFlagConfig].
  */
 class FlagMl(val dir: File, val config: MlFlagConfig = MlFlagConfig()) {
     init {
@@ -134,6 +134,7 @@ class FlagMl(val dir: File, val config: MlFlagConfig = MlFlagConfig()) {
                     confirm = prop("ml.confirm")?.toBooleanStrict() ?: d.confirm,
                     minScore = prop("ml.minScore")?.toFloat() ?: d.minScore,
                     acceptScore = prop("ml.acceptScore")?.toFloat() ?: d.acceptScore,
+                    confirmMinShare = prop("ml.confirmMinShare")?.toDouble() ?: d.confirmMinShare,
                     modelIntervalNs = prop("ml.intervalMs")?.toLong()?.times(NS_PER_MS) ?: d.modelIntervalNs,
                 ),
             )
