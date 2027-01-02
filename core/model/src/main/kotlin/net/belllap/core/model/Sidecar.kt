@@ -55,6 +55,11 @@ data class Sidecar(
     val crossings: List<SidecarCrossing> = emptyList(),
     val flagIntervals: List<FlagInterval> = emptyList(),
     val appVersion: String,
+    /**
+     * Clockwise rotation (0, 90, 180 or 270) from the sensor frame [line] is stored in to the picture as shown, when
+     * the video was recorded. Null in sidecars written before this field: their line already lies in the video's frame.
+     */
+    val sensorRotationDegrees: Int? = null,
 ) {
     /** Human-readable problems with this sidecar; empty when it is valid. */
     fun validate(): List<String> = buildList {
@@ -65,6 +70,7 @@ data class Sidecar(
         if (fps <= 0) add("fps must be positive")
         if (width <= 0 || height <= 0) add("width and height must be positive")
         if (firstFramePtsUs < 0) add("firstFramePtsUs must not be negative")
+        addAll(rotationProblems())
         crossings.forEachIndexed { i, c ->
             if (c.ptsUs < 0) add("crossings[$i].ptsUs must not be negative")
             if (c.frameIndex < 0) add("crossings[$i].frameIndex must not be negative")
@@ -72,6 +78,22 @@ data class Sidecar(
         }
         flagIntervals.forEachIndexed { i, f ->
             if (f.startPtsUs < 0 || f.endPtsUs < f.startPtsUs) add("flagIntervals[$i] must have 0 <= start <= end")
+        }
+    }
+
+    private fun rotationProblems(): List<String> = listOfNotNull(
+        "sensorRotationDegrees must be 0, 90, 180 or 270"
+            .takeIf { sensorRotationDegrees != null && sensorRotationDegrees !in PreviewMapping.ROTATIONS },
+    )
+
+    /**
+     * [line] in the frame of the decoded video. CameraX may turn the pixels while recording, or leave them as the
+     * sensor delivered them and put the turn in the container: [containerRotationDegrees] is that second part.
+     */
+    fun lineInVideo(containerRotationDegrees: Int): FinishLine? = when (sensorRotationDegrees) {
+        null -> line
+        else -> line?.let {
+            PreviewMapping((sensorRotationDegrees - containerRotationDegrees).mod(FULL_TURN)).sensorToDisplay(it)
         }
     }
 
@@ -89,6 +111,7 @@ data class Sidecar(
 
     companion object {
         const val SCHEMA_VERSION = 1
+        private const val FULL_TURN = 360
 
         private val STRICT_JSON = Json {
             encodeDefaults = true

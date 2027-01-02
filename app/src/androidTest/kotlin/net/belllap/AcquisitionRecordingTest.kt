@@ -6,6 +6,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
+import kotlinx.coroutines.runBlocking
+import net.belllap.capture.MediaCodecVideoDecoder
+import net.belllap.capture.PreviewSession
 import net.belllap.core.model.Sidecar
 import net.belllap.core.statemachine.SessionConfig
 import net.belllap.core.statemachine.State
@@ -63,6 +66,7 @@ class AcquisitionRecordingTest {
         composeRule.onNodeWithTag(TestTags.STOP_CONFIRM_BUTTON).performClick()
         composeRule.waitUntil(ARM_TIMEOUT_MS) { app.session.state.value == State.Armed }
         mark = logTiming("stop", mark)
+        val live = checkNotNull(runBlocking { PreviewSession.grabFrame() }) { "no analysis frame" }
 
         val sidecarFile = dir.listFiles { f -> f.name.startsWith("acq_") && f.extension == "json" }.orEmpty().single()
         val sidecar = Sidecar.decode(sidecarFile.readText())
@@ -72,6 +76,21 @@ class AcquisitionRecordingTest {
         composeRule.waitUntil(ARM_TIMEOUT_MS) { mp4.length() > 0 } // the recorder finalizes asynchronously
         logTiming("finalize", mark)
         assertTrue("${mp4.name} is empty", mp4.length() > 0)
+        composeRule.waitUntil(ARM_TIMEOUT_MS) { app.refining.value.isEmpty() }
+        assertVideoMatchesAnalysis(sidecar, mp4, live.width to live.height)
+    }
+
+    /**
+     * The line is drawn in the analysis frame and refined in the video, so the two must show the same picture: the
+     * same shape once the turn the sidecar records, less the part left to the container, is applied.
+     */
+    private fun assertVideoMatchesAnalysis(sidecar: Sidecar, mp4: File, analysis: Pair<Int, Int>) {
+        val decoder = MediaCodecVideoDecoder()
+        val frame = decoder.decode(mp4).first()
+        val turn = checkNotNull(sidecar.sensorRotationDegrees) - decoder.rotationDegrees(mp4)
+        val (w, h) = if (turn % 180 == 0) analysis else analysis.second to analysis.first
+        val seen = "video ${frame.width}x${frame.height}, analysis $analysis, turn $turn"
+        assertEquals(seen, w.toFloat() / h, frame.width.toFloat() / frame.height, 0.02f)
     }
 
     /** Logs `BellLapTiming: acquisition <phase> <ms>ms` for scripts/ci/test-timings.py; returns the new mark. */

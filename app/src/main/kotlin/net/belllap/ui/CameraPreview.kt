@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,7 +20,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import net.belllap.capture.CameraUnavailableException
 import net.belllap.capture.PreviewSession
@@ -44,20 +42,17 @@ fun CameraPreview(
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(settings.facing, settings.resolution, settings.fps) {
         error = try {
-            onCapabilities(PreviewSession.bind(context, owner, settings) { request = it })
+            val capabilities = PreviewSession.bind(context, owner, settings) { request = it }
+            val mirrored = settings.facing == CameraFacing.FRONT
+            PreviewSession.sensorRotationDegrees?.let { onMapping(PreviewMapping(it, mirrored)) }
+            onCapabilities(capabilities)
             null
         } catch (e: CameraUnavailableException) {
             Timber.w(e, "Camera preview unavailable")
             e.message ?: "Camera unavailable"
         }
     }
-    val mirrored = settings.facing == CameraFacing.FRONT
-    val executor = remember(context) { ContextCompat.getMainExecutor(context) }
     request?.let { req ->
-        DisposableEffect(req, mirrored) {
-            req.setTransformationInfoListener(executor) { onMapping(PreviewMapping(it.rotationDegrees, mirrored)) }
-            onDispose { req.clearTransformationInfoListener() }
-        }
         // Fit (not Crop) so the whole sensor frame is visible and finish-line coordinates map exactly.
         CameraXViewfinder(surfaceRequest = req, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
     }

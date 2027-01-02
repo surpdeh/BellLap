@@ -254,6 +254,7 @@ class SessionController(
         val settings: CaptureSettings,
         val firstFramePtsUs: Long,
         val flags: FlagIntervalTracker,
+        val sensorRotationDegrees: Int?,
         val crossings: MutableList<SidecarCrossing> = ArrayList(),
     )
 
@@ -381,6 +382,7 @@ class SessionController(
             val name = AcquisitionNaming.nextName(eventLabel(), sink.existingNames())
             active = ActiveRecording(
                 id, name, settings, firstPts, FlagIntervalTracker(firstPts, flagVisible() ?: false),
+                sink.sensorRotationDegrees(),
             )
             true
         } catch (e: RecordingUnavailableException) {
@@ -406,6 +408,7 @@ class SessionController(
             crossings = rec.crossings.toList(),
             flagIntervals = rec.flags.finish(endPts),
             appVersion = appVersion,
+            sensorRotationDegrees = rec.sensorRotationDegrees,
         )
         try {
             sink.stop(rec.id, sidecar.encode())

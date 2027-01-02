@@ -12,6 +12,7 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.core.SessionConfig
 import androidx.camera.core.SurfaceRequest
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -78,7 +79,10 @@ object PreviewSession {
         } else {
             CameraSelector.DEFAULT_BACK_CAMERA
         }
+        // Every resolution offered is 16:9 and so is the video. Left alone, CameraX prefers 4:3 for the preview and the
+        // analysis frames, and then the finish line means a different place in each stream.
         val resolution = ResolutionSelector.Builder()
+            .setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY)
             .setResolutionStrategy(
                 ResolutionStrategy(
                     Size(settings.resolution.width, settings.resolution.height),
@@ -106,12 +110,14 @@ object PreviewSession {
         provider.unbindAll()
         latestPtsUs = null
         videoCapture = null
+        sensorRotationDegrees = null
         val camera = provider.bindToLifecycle(
             owner,
             selector,
             SessionConfig(useCases = listOf(preview, analysis, video), frameRateRange = fps),
         )
         videoCapture = video
+        sensorRotationDegrees = camera.cameraInfo.getSensorRotationDegrees(video.targetRotation)
         Log.i(TAG, "bind: bound, cameraId=${camera.cameraInfo}")
         return probeCapabilities(camera.cameraInfo)
     }
@@ -121,6 +127,15 @@ object PreviewSession {
     /** The bound recorder use case, or null while no camera is bound. Read by [CameraXAcquisitionSink]. */
     @Volatile
     internal var videoCapture: VideoCapture<Recorder>? = null
+        private set
+
+    /**
+     * Clockwise rotation from the sensor frame, which the analysis frames and the finish line use, to the picture as
+     * shown; null while no camera is bound. A [SurfaceRequest]'s own rotation is no substitute: when CameraX shares one
+     * stream between preview and video it turns the pixels itself and reports 0 there.
+     */
+    @Volatile
+    var sensorRotationDegrees: Int? = null
         private set
 
     /** PTS in microseconds (camera clock) of the newest analysis frame, or null before the first one. */
