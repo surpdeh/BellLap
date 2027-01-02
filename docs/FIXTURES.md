@@ -139,8 +139,24 @@ Refined pass before and after `StreakTracker` (issue #135), matched within 2 fra
 
 - **Cause of the over-count:** a rider's tyre, legs, shadow and rear wheel reach the strip as separate runs, and the old tracker reported every run that did not overlap one from the last 80 ms. The refined pass now follows each rider as one streak over the whole recording.
 - **What recall lost:** 18 of 19 riders before, 15 after. Three of the four misses ride behind another rider at the line (`fr135` 301, `agrade_side_cross` 80, `nc_agrade_cross1` 32); the old pass reported something at those frames, but among so many surplus detections that a match does not show it saw the hidden rider. The fourth (`nc_agrade_cross1` 69) reaches the line two frames before its clip ends. Splitting overlapping riders needs rider detection (F36).
-- **These clips were used to design the tracker,** so the numbers are not held out. In a prototype of the same rules, moving the line by 3 or 6 px either way gave 15 of 19 every time, with 16 to 19 detections.
+- **These clips were used to design the tracker,** so the numbers are not held out. In a prototype of the same rules, moving the line by 3 or 6 px either way gave 15 of 19 every time, with 16 to 19 detections. On 38 crossings from clips the tracker had not seen (2027-01-02), it found 27 with 7 surplus detections; the old pass found 35 with 103 surplus.
 - **The live pass is unchanged** and still over-counts (`fr135` precision 0.26), so the phone beeps more than once per rider.
+
+### `fr146_noflag`, `fr147_*_flag`: finishes with and without the flag from field reports (issues #146, #147)
+
+Three 30 fps clips from bug reports on app 0.2.0-rc1 (Samsung SM-S908E), sent by the operator for flag training. One bush road with a painted double line, one day. Specs: `testing/fixtures/real-specs/fr14*.json`.
+
+| Fixture | Frames | What is in view | Shipped `d7da8d2b` | Candidate `226b0cee` |
+|---|---|---|---|---|
+| `fr146_noflag` | 119 | Riders cross in the first 1.5 s; one person holds a hand bell, a cloth lies on the verge | `false_visible_ms` 0 | 0 |
+| `fr147_a_flag` | 151 | Flag hanging beside an official, 17 to 46 px wide; a rider hides it around frame 30 | box recall 0.64, `iou` 0.23, start error 1700 ms | 0.64, 0.36, 500 ms |
+| `fr147_b_flag` | 151 | Flag held open and low in front of the legs, no riders | box recall 1.00, `iou` 0.89, start error 500 ms | 1.00, 0.89, 500 ms |
+
+Measured with `replayReal` before any training on these clips, so both columns are held out. The candidate's fixtures did include `fr134_noflag`, which is the same road.
+
+- **The weak case is the narrow hanging flag.** On `fr147_a_flag` the scores stay at 0.3 to 0.43 for most of the first 2.5 s and mostly fall below 0.3 once the flag narrows to about 20 px. The shipped model reports the flag for 1.2 s of 5.0 s.
+- **The saved video is on its side.** With the app's screen in portrait and the phone held sideways the MP4 is 720x1280, while the detectors see the 1280x720 sensor frame. `clip-video.py --rotate 270` turns it back; scoring the clip as saved would measure the wrong picture.
+- **Same road as `fr134_noflag`**, on another day. Hold them out together.
 
 ### `youtube_bell`: not used for training
 

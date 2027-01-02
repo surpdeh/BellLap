@@ -22,6 +22,9 @@ interface AcquisitionSink {
     /** PTS of the newest camera frame, or null while no frame has arrived. */
     fun latestFramePtsUs(): Long?
 
+    /** Clockwise rotation from the sensor frame to the recorded picture as shown, or null when it is not known. */
+    fun sensorRotationDegrees(): Int? = null
+
     /** Starts the MP4 `acq_<id>.mp4` for acquisition [id]. Throws [RecordingUnavailableException] when it cannot. */
     fun start(id: String)
 

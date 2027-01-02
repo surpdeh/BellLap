@@ -41,6 +41,9 @@ class ImageSequenceFrameSource(private val files: List<File>, private val fps: D
  */
 interface VideoDecoder {
     fun decode(file: File): Sequence<Frame>
+
+    /** Clockwise rotation the container asks a player to apply. [decode] does not apply it to its frames. */
+    fun rotationDegrees(file: File): Int = 0
 }
 
 /** File-backed source over a video file, decoded by a platform [VideoDecoder]. */

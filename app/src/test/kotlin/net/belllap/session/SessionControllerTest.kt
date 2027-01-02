@@ -127,6 +127,8 @@ class SessionControllerTest {
 
         override fun latestFramePtsUs() = pts
 
+        override fun sensorRotationDegrees() = 90
+
         override fun start(id: String) {
             failStart?.let { throw RecordingUnavailableException(it) }
             calls += "start:$id"
@@ -382,6 +384,7 @@ class SessionControllerTest {
         assertEquals("2026-11-28 Finish 1", sidecar.name)
         assertEquals(sink.calls[0].substringAfter(':'), sidecar.id)
         assertEquals("acq_${sidecar.id}.mp4", sidecar.videoFile)
+        assertEquals(90, sidecar.sensorRotationDegrees)
         assertEquals(1_000L, sidecar.firstFramePtsUs)
         assertEquals(30, sidecar.fps)
         assertEquals("9.9", sidecar.appVersion)

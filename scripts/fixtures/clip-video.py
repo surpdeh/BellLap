@@ -3,10 +3,13 @@
 testing/fixtures/real/<name>/, which is gitignored. Never commit the output: see docs/FIXTURES.md.
 
 Usage: clip-video.py INPUT NAME [--start N] [--end N] [--fps F] [--stabilise X0,Y0,X1,Y1]
-                     [--track-line X1,Y1,X2,Y2] [--spec SPEC.json]
+                     [--track-line X1,Y1,X2,Y2] [--rotate DEG] [--spec SPEC.json]
 
 --start/--end   source frame range [start, end) (default: the whole clip).
 --fps           frame rate written to labels.json (default: ffprobe's r_frame_rate). PTS = index / fps.
+--rotate        90, 180 or 270: turns every frame clockwise first. A recording made with the app's screen in portrait and
+                the phone held sideways is saved 720x1280 with the scene on its side; 270 turns it back to the 1280x720
+                sensor frame, which is what the detectors see. All other coordinates are those of the turned frame.
 --stabilise     removes a pan or tilt: each frame is shifted so the band X0,Y0,X1,Y1 (source pixels, pick
                 background with no riders in it) stays where it is on the first frame, then every frame is cropped
                 to the area all frames cover. The slit-scan crossing detector needs a still line. Offsets are written
@@ -164,6 +167,7 @@ def main() -> None:
     ap.add_argument("--fps", type=float)
     ap.add_argument("--stabilise")
     ap.add_argument("--track-line")
+    ap.add_argument("--rotate", type=int, choices=(90, 180, 270), default=0)
     ap.add_argument("--spec")
     a = ap.parse_args()
     fps = a.fps or probe_fps(a.input)
@@ -173,7 +177,8 @@ def main() -> None:
         subprocess.run(
             ["ffmpeg", "-loglevel", "error", "-i", a.input, "-vf", f"select='gte(n\\,{a.start}){end}',format={fmt}",
              "-vsync", "0", f"{tmp}/%05d.png"], check=True)
-        frames = [np.asarray(Image.open(p)) for p in sorted(pathlib.Path(tmp).glob("*.png"))]
+        turns = -a.rotate // 90  # np.rot90 counts counterclockwise
+        frames = [np.rot90(np.asarray(Image.open(p)), turns) for p in sorted(pathlib.Path(tmp).glob("*.png"))]
     if not frames:
         raise SystemExit("no frames in that range")
     out_dir = ROOT / "testing/fixtures/real" / a.name

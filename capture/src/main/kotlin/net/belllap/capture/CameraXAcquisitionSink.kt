@@ -51,6 +51,8 @@ class CameraXAcquisitionSink(private val context: Context, private val dir: File
 
     override fun latestFramePtsUs(): Long? = PreviewSession.latestPtsUs
 
+    override fun sensorRotationDegrees(): Int? = PreviewSession.sensorRotationDegrees
+
     @Suppress("ThrowsCount")
     override fun start(id: String) {
         val video = PreviewSession.videoCapture ?: throw RecordingUnavailableException("The camera is not ready.")

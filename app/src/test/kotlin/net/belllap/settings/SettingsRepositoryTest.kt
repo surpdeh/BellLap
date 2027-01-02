@@ -60,6 +60,16 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun aLineFromBeforeTheSensorFrameFixIsForgotten() = runBlocking {
+        val s = store()
+        val line = FinishLine(NormPoint(0.448f, 0.608f), NormPoint(0.044f, 0.594f))
+        s.edit { it[stringPreferencesKey("finish_line")] = line.toSidecarJson() }
+        assertEquals(null, SettingsRepository(s).settings.first().finishLine)
+        SettingsRepository(s).update { it.copy(finishLine = line) }
+        assertEquals(line, SettingsRepository(s).settings.first().finishLine)
+    }
+
+    @Test
     fun corruptEnumFallsBackToDefault() = runBlocking {
         val s = store()
         s.edit { it[stringPreferencesKey("resolution")] = "BOGUS" }

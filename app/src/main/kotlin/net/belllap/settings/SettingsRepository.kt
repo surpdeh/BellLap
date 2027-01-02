@@ -58,6 +58,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         p[VOLUME_DOWN] = s.volumeDownAction.name
         val v = s.alertVolumePercent
         if (v == null) p.remove(ALERT_VOLUME) else p[ALERT_VOLUME] = v
+        p.remove(OLD_FINISH_LINE)
         val line = s.finishLine
         if (line == null) p.remove(FINISH_LINE) else p[FINISH_LINE] = line.toSidecarJson()
         p[ALLOW_SCREEN_LOCK] = s.allowScreenLock
@@ -82,7 +83,10 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val ALERT_VOLUME = intPreferencesKey("alert_volume_pct")
         val VOLUME_UP = stringPreferencesKey("volume_up_action")
         val VOLUME_DOWN = stringPreferencesKey("volume_down_action")
-        val FINISH_LINE = stringPreferencesKey("finish_line")
+        val FINISH_LINE = stringPreferencesKey("finish_line_sensor")
+
+        /** Older lines may lie in the preview's frame, and nothing says which do: forgotten, not guessed. */
+        val OLD_FINISH_LINE = stringPreferencesKey("finish_line")
         val ALLOW_SCREEN_LOCK = booleanPreferencesKey("allow_screen_lock")
         val SCREEN_LOCK_TESTED = stringPreferencesKey("screen_lock_tested_device")
     }

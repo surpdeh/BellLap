@@ -30,7 +30,13 @@ class CrossingRefinementTest {
     }
 
     /** Decodes the fixture frames, with the container clock starting at [startNs] like a decoded MP4. */
-    private class FakeDecoder(private val frames: List<Frame>, private val startNs: Long = 0L) : VideoDecoder {
+    private class FakeDecoder(
+        private val frames: List<Frame>,
+        private val startNs: Long = 0L,
+        private val rotation: Int = 0,
+    ) : VideoDecoder {
+        override fun rotationDegrees(file: File) = rotation
+
         override fun decode(file: File): Sequence<Frame> = frames.asSequence().map {
             Frame(it.ptsNs + startNs, it.width, it.height, it.stride, it.luma)
         }
@@ -41,11 +47,42 @@ class CrossingRefinementTest {
         return SavedAcquisition(sidecar.id, tmp.newFile("acq_${sidecar.id}.mp4"), json)
     }
 
-    private fun sidecar(crossings: List<SidecarCrossing>, withLine: Boolean = true) = Sidecar(
+    private fun sidecar(crossings: List<SidecarCrossing>, withLine: Boolean = true, rotation: Int? = null) = Sidecar(
         id = "a", name = "n", videoFile = "acq_a.mp4", device = SidecarDevice("Acme", "Phone", 36), fps = 30,
         width = SceneSpec.WIDTH, height = SceneSpec.HEIGHT, line = line.takeIf { withLine },
         firstFramePtsUs = CAMERA_START_US, crossings = crossings, appVersion = "9.9",
+        sensorRotationDegrees = rotation,
     )
+
+    /** The frame with its pixels turned clockwise, as CameraX may save them when the phone's screen is portrait. */
+    private fun Frame.turned(degrees: Int): Frame {
+        if (degrees == 0) return this
+        val out = ByteArray(width * height)
+        val w = if (degrees == 180) width else height
+        for (y in 0 until height) for (x in 0 until width) {
+            val to = when (degrees) {
+                90 -> x * w + (height - 1 - y)
+                180 -> (height - 1 - y) * w + (width - 1 - x)
+                else -> (width - 1 - x) * w + y
+            }
+            out[to] = luma[y * stride + x]
+        }
+        return Frame(ptsNs, w, if (degrees == 180) height else width, w, out)
+    }
+
+    @Test
+    fun theSensorLineFollowsTheVideoWhicheverWayItWasTurned() {
+        val labels = fixture.labels.crossings.map { it.frame }
+        for (turn in listOf(0, 90, 180, 270)) {
+            val frames = fixture.frames!!.map { it.turned(turn) }
+            val file = saved(sidecar(emptyList(), rotation = turn).copy(id = "pixels$turn"))
+            val inPixels = CrossingRefinement(FakeDecoder(frames)).refine(file)!!
+            assertEquals("pixels turned $turn", labels, inPixels.crossings.map { it.frameIndex })
+            val hinted = saved(sidecar(emptyList(), rotation = turn).copy(id = "hint$turn"))
+            val inContainer = CrossingRefinement(FakeDecoder(fixture.frames!!, rotation = turn)).refine(hinted)!!
+            assertEquals("container says $turn", labels, inContainer.crossings.map { it.frameIndex })
+        }
+    }
 
     @Test
     fun refinedCrossingsReplaceLiveOnesOnTheCameraClockAndKeepManualEdits() {
