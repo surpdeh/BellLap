@@ -19,6 +19,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
+import java.io.IOException
 
 /**
  * F17 on a real OS: Standby, Bell now, wait for ARMED, Record now, then Stop. Asserts the acquisition MP4 and its
@@ -73,11 +74,19 @@ class AcquisitionRecordingTest {
         assertEquals("acq_${sidecar.id}.json", sidecarFile.name)
         assertTrue(sidecar.name, sidecar.name.endsWith(" Finish 1"))
         val mp4 = File(dir, sidecar.videoFile)
-        composeRule.waitUntil(ARM_TIMEOUT_MS) { mp4.length() > 0 } // the recorder finalizes asynchronously
+        // The recorder finalizes asynchronously: the file has bytes before it has a readable video track.
+        composeRule.waitUntil(ARM_TIMEOUT_MS) { decodes(mp4) }
         logTiming("finalize", mark)
-        assertTrue("${mp4.name} is empty", mp4.length() > 0)
         composeRule.waitUntil(ARM_TIMEOUT_MS) { app.refining.value.isEmpty() }
         assertVideoMatchesAnalysis(sidecar, mp4, live.width to live.height)
+    }
+
+    private fun decodes(mp4: File): Boolean = try {
+        MediaCodecVideoDecoder().decode(mp4).any()
+    } catch (_: IOException) {
+        false
+    } catch (_: NoSuchElementException) {
+        false // no video track yet
     }
 
     /**

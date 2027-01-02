@@ -77,7 +77,23 @@ Run long jobs in the background and wait on the output file or process with Moni
 
 **Seeds are mandatory.** Seed-to-seed spread on a new-day fold is large (B-grade finish recall 0.15 to 0.69 on ECC), CPU and GPU give different models for the same seed (up to 0.23 recall), so compare settings only over at least 3 seeds and name the device. A one-seed difference is not evidence.
 
-Settings already tried (ECC fold, GPU, 3 epochs unless stated; do not repeat without a reason):
+**Generated flags are off by default** (tried at the operator's request, 2 January 2027). Compared on CPU over seeds 35, 36 and 37, held out, through `replayReal`: real footage only with 9 epochs, against 3,200 generated images with 3 epochs (about the same number of steps). Mean (min to max):
+
+| Clip | Metric | With generated | Real only |
+|---|---|---|---|
+| `ecc_agrade_finish_flag` | box recall | 0.75 (0.74-0.79) | 0.91 (0.89-0.95) |
+| `ecc_bgrade_finish_flag` | box recall | 0.54 (0.46-0.62) | 0.64 (0.54-0.69) |
+| `fr147_a_flag` | box recall | 0.58 (0.55-0.64) | 0.94 (0.91-1.00) |
+| `fr147_b_flag` | box recall | 0.96 (0.89-1.00) | 1.00 (1.00-1.00) |
+| `nc_agrade_flag` | box recall | 0.36 (0.22-0.52) | **0.00 (0.00-0.00)** |
+| `fr133_a_noflag` | false ms | 1511 (0-4533) | 1722 (0-4400) |
+| `fr133_b_noflag` | false ms | 222 (0-667) | 0 (0-0) |
+| `fr134_noflag` | false ms | 1144 (0-2800) | **3100 (2667-3567)** |
+| both ECC bell laps, `fr146_noflag` | false ms | 0 | 0 |
+
+The cost: a small backlit flag at an unseen venue is missed every time, and a parked white bike in `fr134_noflag` fires on every seed. Neither weakness says how a model trained on those clips behaves. Check both before any pin swap. The epochs differ between the two recipes, so part of the gain may come from more passes over the real images. The `fr146_*` and `fr147_*` clips were scored with the models that left `fr134` out and were in neither training set.
+
+Settings already tried (ECC fold, GPU, 3 epochs with generated flags unless stated; do not repeat without a reason):
 - 10 epochs: best recall on most folds (A-grade finish 0.95 against a 3-seed mean 0.68) for about 9 times the training time; B-grade finish and bell-lap false rates no better. Single seed, so unconfirmed.
 - Unfrozen backbone (`FLAG_FREEZE=`): collapsed (recall 0, B bell lap fires on 93% of frames). One setting tried.
 - Input normalisation 127.5/127.5: within seed noise, and would need a matching on-device `FlagModelTensors` change. Not adopted.

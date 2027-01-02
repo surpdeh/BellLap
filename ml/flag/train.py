@@ -97,7 +97,7 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--holdout", default="", help="comma-separated clips left out of training (and calibration)")
     ap.add_argument("--image-size", default="640x384", help="model input, WxH or one int for a square")
-    ap.add_argument("--epochs", type=int, default=3)
+    ap.add_argument("--epochs", type=int, default=9)
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--freeze", default="efficientnet", help="regex of variables kept frozen ('' trains all)")
     ap.add_argument("--jitter", default="0.5,1.5", help="random scale range of the input pipeline")
