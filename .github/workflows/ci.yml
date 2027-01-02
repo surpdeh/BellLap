@@ -220,6 +220,33 @@ jobs:
             **/build/outputs/androidTest-results/
           if-no-files-found: ignore
 
+  # Every PR that adds or relabels training cases gets a comment with links to labelled examples in the private bucket.
+  # The job fails when an example sheet is missing, or when the bucket cannot be read.
+  training-examples:
+    name: training-examples
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the merge base with the target branch
+      - name: Test the script
+        run: python3 -m unittest discover -s scripts/fixtures -p 'test_*.py'
+      - name: Check the examples and upsert the PR comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE: origin/${{ github.event.pull_request.base.ref }}
+          FIXTURES_S3_BUCKET: ${{ vars.FIXTURES_S3_BUCKET }}
+          FIXTURES_S3_ENDPOINT: ${{ vars.FIXTURES_S3_ENDPOINT }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.FIXTURES_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.FIXTURES_S3_SECRET_ACCESS_KEY }}
+        run: bash scripts/ci/training-examples-comment.sh
+
   evidence-comment:
     name: evidence-comment
     needs: [build-test, emulator-e2e]

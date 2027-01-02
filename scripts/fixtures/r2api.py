@@ -14,6 +14,7 @@ Env: FIXTURES_CF_ACCOUNT (account id), FIXTURES_S3_BUCKET (default belllap-fixtu
 """
 import concurrent.futures
 import json
+import mimetypes
 import os
 import pathlib
 import sys
@@ -29,12 +30,14 @@ def base():
     return API % (os.environ["FIXTURES_CF_ACCOUNT"], os.environ.get("FIXTURES_S3_BUCKET", "belllap-fixtures"))
 
 
-def request(url, data=None, method="GET"):
+def request(url, data=None, method="GET", content_type=None):
     """One API call; a 429 (the API's rate limit) is retried with backoff, any other error raises."""
     req = urllib.request.Request(url, data=data, method=method)
     token = os.environ.get("CLOUDFLARE_API_TOKEN")
     if token:
         req.add_header("Authorization", "Bearer " + token)
+    if content_type:
+        req.add_header("Content-Type", content_type)
     for wait in (2, 4, 8, 16, 32, 0):
         try:
             return urllib.request.urlopen(req)
@@ -85,11 +88,17 @@ def sync(prefix, dest):
     print("fetched %d, kept %d unchanged, under %s" % (len(todo), skipped, prefix))
 
 
+def upload(data, key):
+    """The content type lets the Cloudflare dashboard preview an image instead of only offering a download."""
+    kind = mimetypes.guess_type(key)[0] or "application/octet-stream"
+    request(obj_url(key), data=data, method="PUT", content_type=kind).close()
+
+
 def put(src, key):
     if any(o["key"] == key for o in listing(key)):
         raise SystemExit("refusing to overwrite %s" % key)
     with open(src, "rb") as f:
-        request(obj_url(key), data=f.read(), method="PUT").close()
+        upload(f.read(), key)
 
 
 def push(src_dir, prefix):
@@ -102,7 +111,7 @@ def push(src_dir, prefix):
     todo = [(p, k) for k, p in local.items() if k not in remote]
 
     def up(t):
-        request(obj_url(t[1]), data=t[0].read_bytes(), method="PUT").close()
+        upload(t[0].read_bytes(), t[1])
 
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         list(pool.map(up, todo))

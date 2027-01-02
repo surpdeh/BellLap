@@ -57,7 +57,8 @@ The pinned sha is `belllap.flagModel.sha256` in `gradle.properties` (first 8 hex
 5. Write `testing/fixtures/real-specs/<fixture>.json`: `_source`, `_recipe` (exact rebuild command), `_notes`, **`"day": "YYYY-MM-DD"`**, `flagFrames`, `flagBoxes`, `distractors`. All clips of one race day share the same `day`; this is what groups the fold. A spec with `flagFrames` or a `furled_flag` distractor is picked up automatically as a flag clip (`ml/flag/clips.py`); nothing else needs editing.
 6. Rebuild with the spec: `clip-video.py CLIP.mp4 <fixture> --spec testing/fixtures/real-specs/<fixture>.json`.
 7. Upload: `python3 scripts/fixtures/r2api.py push testing/fixtures/real/<fixture> golden/<fixture>` for each fixture (resumable; ends by checking names and sizes). Do not upload with 16 parallel puts: 429.
-8. Add a section to `docs/FIXTURES.md` per adopted clip set, with first-replay findings.
+8. Publish the review examples: `python3 scripts/fixtures/training_examples.py publish`. Look at every sheet it makes (labels drawn on, right polarity). CI links them on the PR and fails without them.
+9. Add a section to `docs/FIXTURES.md` per adopted clip set, with first-replay findings.
 
 ## 4. Retrain
 
