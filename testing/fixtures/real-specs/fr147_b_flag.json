@@ -1,0 +1,81 @@
+{
+ "day": "2026-12-30",
+ "_source": "clip-2.mp4 (bucket belllap-reports: reports/15b926f4-1c3b-495c-aab9-a400495a5aae/clip-2.mp4; issue #147; saved 720x1280 with the scene on its side, 30 fps, 151 frames)",
+ "_recipe": "scripts/fixtures/clip-video.py clip-2.mp4 fr147_b_flag --rotate 270 --spec testing/fixtures/real-specs/fr147_b_flag.json",
+ "_notes": [
+  "Second clip of the report, same scene. The official in the helmet holds the flag open and low in front of the legs, its lower edge near the ground, for the whole clip. No riders. It is held on show, so it is active, not furled.",
+  "flagBoxes are hand keyframes every 20 frames (source pixels of the turned frame, +-5 px), read at 2.6x.",
+  "The day is inferred: 2026-12-30 is the newest race day in the report's recordings and log. Same road and painted line as fr134_noflag (another day): hold the two out together, or the venue leaks into the held-out score."
+ ],
+ "flagFrames": [
+  [
+   0,
+   151
+  ]
+ ],
+ "flagBoxes": [
+  [
+   0,
+   608,
+   373,
+   46,
+   67
+  ],
+  [
+   20,
+   606,
+   373,
+   52,
+   66
+  ],
+  [
+   40,
+   605,
+   372,
+   52,
+   66
+  ],
+  [
+   60,
+   602,
+   368,
+   30,
+   71
+  ],
+  [
+   80,
+   593,
+   361,
+   35,
+   76
+  ],
+  [
+   100,
+   595,
+   363,
+   30,
+   70
+  ],
+  [
+   120,
+   571,
+   368,
+   49,
+   69
+  ],
+  [
+   140,
+   579,
+   371,
+   35,
+   71
+  ],
+  [
+   150,
+   580,
+   373,
+   34,
+   71
+  ]
+ ]
+}

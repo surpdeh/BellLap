@@ -1,0 +1,16 @@
+{
+ "day": "2026-12-30",
+ "_source": "clip-1.mp4 (bucket belllap-reports: reports/c342621a-caf9-4029-a00f-60e70462ca79/clip-1.mp4; issue #146; saved 720x1280 with the scene on its side, 30 fps, 119 frames)",
+ "_recipe": "scripts/fixtures/clip-video.py clip-1.mp4 fr146_noflag --rotate 270 --spec testing/fixtures/real-specs/fr146_noflag.json",
+ "_notes": [
+  "Field report 'no flag', app 0.2.0-rc1: riders cross a painted double line on a bush road in the first 1.5 s, three people stand on the far verge. One of them holds a hand bell.",
+  "No flag is raised. A crumpled black and white cloth lies on the verge by the line (about x 670 to 715, y 432): by the operator's rule of 2027-01-02 a small flag on the ground is furled and must not fire.",
+  "The day is inferred: 2026-12-30 is the newest race day in the report's recordings and log. Same road and painted line as fr134_noflag (another day): hold the two out together, or the venue leaks into the held-out score."
+ ],
+ "distractors": [
+  [
+   "furled_flag",
+   0
+  ]
+ ]
+}

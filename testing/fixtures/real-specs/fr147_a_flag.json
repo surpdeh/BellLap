@@ -1,0 +1,96 @@
+{
+ "day": "2026-12-30",
+ "_source": "clip-1.mp4 (bucket belllap-reports: reports/15b926f4-1c3b-495c-aab9-a400495a5aae/clip-1.mp4; issue #147; saved 720x1280 with the scene on its side, 30 fps, 151 frames)",
+ "_recipe": "scripts/fixtures/clip-video.py clip-1.mp4 fr147_a_flag --rotate 270 --spec testing/fixtures/real-specs/fr147_a_flag.json",
+ "_notes": [
+  "Field report 'flag finishes', app 0.2.0-rc1, same scene as fr146_noflag. The flag hangs from a stick beside the official in the light top, 17 to 46 px wide and about 80 px tall, for the whole clip.",
+  "A rider passes close to the camera and hides the flag around frame 30: no keyframe there, but the interval covers the whole clip (finish footage must fire).",
+  "flagBoxes are hand keyframes (source pixels of the turned frame, +-5 px), read at 2.6x.",
+  "The day is inferred: 2026-12-30 is the newest race day in the report's recordings and log. Same road and painted line as fr134_noflag (another day): hold the two out together, or the venue leaks into the held-out score."
+ ],
+ "flagFrames": [
+  [
+   0,
+   151
+  ]
+ ],
+ "flagBoxes": [
+  [
+   0,
+   671,
+   310,
+   46,
+   75
+  ],
+  [
+   10,
+   667,
+   302,
+   32,
+   80
+  ],
+  [
+   20,
+   679,
+   307,
+   22,
+   80
+  ],
+  [
+   40,
+   694,
+   300,
+   26,
+   80
+  ],
+  [
+   50,
+   689,
+   308,
+   30,
+   84
+  ],
+  [
+   60,
+   691,
+   309,
+   30,
+   82
+  ],
+  [
+   80,
+   701,
+   328,
+   17,
+   80
+  ],
+  [
+   100,
+   697,
+   325,
+   19,
+   82
+  ],
+  [
+   120,
+   701,
+   322,
+   20,
+   82
+  ],
+  [
+   140,
+   710,
+   320,
+   20,
+   83
+  ],
+  [
+   150,
+   708,
+   320,
+   28,
+   82
+  ]
+ ]
+}
